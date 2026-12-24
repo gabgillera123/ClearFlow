@@ -23,15 +23,22 @@ import {
 } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
 import {
+  CategoryCatalog,
   CurrencyCode,
+  DEFAULT_CATEGORY_CATALOG,
   ExpenseCategory,
   MonthlyBudget,
   SavingsGoal,
   Transaction,
+  TransactionType,
   UserPreferences,
 } from '../types/finance';
 import {
+  addCategoryToCatalog,
+  buildSafeBudgetDocId,
   generateSafeId,
+  normalizeCategoryCatalog,
+  removeCategoryFromCatalog,
   roundMoney,
   TransactionInput,
   validateBudgetInput,
@@ -62,7 +69,11 @@ function loadLocalDataset(): LocalFinanceDataset {
           transactions: parsed.transactions,
           budgets: parsed.budgets,
           savingsGoals: parsed.savingsGoals,
-          preferences: parsed.preferences ?? { currency: 'USD', monthlySavingsTarget: 1500 },
+          preferences: {
+            currency: parsed.preferences?.currency ?? 'USD',
+            monthlySavingsTarget: parsed.preferences?.monthlySavingsTarget ?? 1500,
+            categories: normalizeCategoryCatalog(parsed.preferences?.categories),
+          },
         };
       }
     }
@@ -109,6 +120,7 @@ export function useFinanceStore() {
   const [cloudPreferences, setCloudPreferences] = useState<UserPreferences>({
     currency: 'USD',
     monthlySavingsTarget: 1500,
+    categories: DEFAULT_CATEGORY_CATALOG,
   });
 
   if (fatalFirestoreError) {
@@ -200,11 +212,16 @@ export function useFinanceStore() {
             email: safeEmail,
             currency: 'USD',
             monthlySavingsTarget: 1500,
+            categories: DEFAULT_CATEGORY_CATALOG,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
           if (!cancelled) {
-            setCloudPreferences({ currency: 'USD', monthlySavingsTarget: 1500 });
+            setCloudPreferences({
+              currency: 'USD',
+              monthlySavingsTarget: 1500,
+              categories: DEFAULT_CATEGORY_CATALOG,
+            });
           }
         } else {
           const data = snap.data();
@@ -213,6 +230,7 @@ export function useFinanceStore() {
               currency: (data.currency as CurrencyCode) || 'USD',
               monthlySavingsTarget:
                 typeof data.monthlySavingsTarget === 'number' ? data.monthlySavingsTarget : 1500,
+              categories: normalizeCategoryCatalog(data.categories as Partial<CategoryCatalog> | undefined),
             });
           }
         }
@@ -546,7 +564,7 @@ export function useFinanceStore() {
           handleFirestoreError(err, OperationType.UPDATE, path);
         }
       } else {
-        const budgetId = `budget_${clean.monthKey.replace('-', '')}_${clean.category.toLowerCase()}`;
+        const budgetId = buildSafeBudgetDocId(clean.monthKey, clean.category);
         const path = `users/${uid}/budgets/${budgetId}`;
         try {
           await setDoc(doc(db, 'users', uid, 'budgets', budgetId), {
@@ -748,6 +766,9 @@ export function useFinanceStore() {
       if (typeof next.monthlySavingsTarget === 'number' && next.monthlySavingsTarget >= 0) {
         payload.monthlySavingsTarget = roundMoney(next.monthlySavingsTarget);
       }
+      if (next.categories) {
+        payload.categories = normalizeCategoryCatalog(next.categories);
+      }
       try {
         await updateDoc(doc(db, 'users', uid), payload);
         setCloudPreferences((prev) => ({ ...prev, ...next }));
@@ -757,6 +778,90 @@ export function useFinanceStore() {
       }
     },
     [isCloudMode, user, announce],
+  );
+
+  const activeCategories = normalizeCategoryCatalog(
+    isCloudMode ? cloudPreferences.categories : localData.preferences.categories,
+  );
+
+  const addCategory = useCallback(
+    async (
+      type: TransactionType,
+      name: string,
+    ): Promise<{ ok: boolean; category?: string; error?: string }> => {
+      const result = addCategoryToCatalog(activeCategories, type, name);
+      if (!result.ok || !result.category) {
+        return { ok: false, error: result.error };
+      }
+
+      if (!isCloudMode || !user) {
+        setLocalData((prev) => ({
+          ...prev,
+          preferences: {
+            ...prev.preferences,
+            categories: result.catalog,
+          },
+        }));
+        announce(`Added ${result.category} category.`);
+        return { ok: true, category: result.category };
+      }
+
+      const uid = user.uid;
+      const path = `users/${uid}`;
+      try {
+        await updateDoc(doc(db, 'users', uid), {
+          categories: result.catalog,
+          updatedAt: serverTimestamp(),
+        });
+        setCloudPreferences((prev) => ({ ...prev, categories: result.catalog }));
+        announce(`Added ${result.category} category.`);
+        return { ok: true, category: result.category };
+      } catch (err) {
+        reportFirestoreError(err, OperationType.UPDATE, path);
+        return { ok: false, error: 'Could not save category to cloud.' };
+      }
+    },
+    [activeCategories, isCloudMode, user, announce, reportFirestoreError],
+  );
+
+  const removeCategory = useCallback(
+    async (
+      type: TransactionType,
+      name: string,
+    ): Promise<{ ok: boolean; error?: string }> => {
+      const result = removeCategoryFromCatalog(activeCategories, type, name);
+      if (!result.ok) {
+        return { ok: false, error: result.error };
+      }
+
+      if (!isCloudMode || !user) {
+        setLocalData((prev) => ({
+          ...prev,
+          preferences: {
+            ...prev.preferences,
+            categories: result.catalog,
+          },
+        }));
+        announce(`Removed ${name} category.`);
+        return { ok: true };
+      }
+
+      const uid = user.uid;
+      const path = `users/${uid}`;
+      try {
+        await updateDoc(doc(db, 'users', uid), {
+          categories: result.catalog,
+          updatedAt: serverTimestamp(),
+        });
+        setCloudPreferences((prev) => ({ ...prev, categories: result.catalog }));
+        announce(`Removed ${name} category.`);
+        return { ok: true };
+      } catch (err) {
+        reportFirestoreError(err, OperationType.UPDATE, path);
+        return { ok: false, error: 'Could not remove category in cloud.' };
+      }
+    },
+    [activeCategories, isCloudMode, user, announce, reportFirestoreError],
   );
 
   // Explicit user-triggered starter data seed for empty cloud accounts (<= 10 docs)
@@ -898,6 +1003,7 @@ export function useFinanceStore() {
     budgets: isCloudMode ? cloudBudgets : localData.budgets,
     savingsGoals: isCloudMode ? cloudGoals : localData.savingsGoals,
     preferences: isCloudMode ? cloudPreferences : localData.preferences,
+    categories: activeCategories,
     signInWithGoogle,
     signOutUser,
     dismissError,
@@ -909,6 +1015,8 @@ export function useFinanceStore() {
     contributeToSavingsGoal,
     deleteSavingsGoal,
     updatePreferences,
+    addCategory,
+    removeCategory,
     loadStarterDataToCloud,
     syncLocalDataToCloud,
   };

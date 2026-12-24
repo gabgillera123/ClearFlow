@@ -58,3 +58,14 @@ test('Blueprint synchronization: every collection path in firebase-blueprint.jso
   assert.match(rules, /match \/budgets\/\{budgetId\}/);
   assert.match(rules, /match \/savingsGoals\/\{goalId\}/);
 });
+
+test('Pillar 5 Array Guarding: user category catalog is strictly bounded and type-checked', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  assert.match(rules, /function isValidCategoryName\(val\)/);
+  assert.match(rules, /val\.size\(\)\s*>=\s*1\s*&&\s*val\.size\(\)\s*<=\s*40/);
+  assert.match(rules, /function isValidCategoryList\(arr\)/);
+  assert.match(rules, /arr\.size\(\)\s*<=\s*30/);
+  assert.match(rules, /isValidCategoryName\(arr\[0\]\)/);
+  assert.match(rules, /function isValidCategoryCatalog\(cat\)/);
+  assert.match(rules, /affectedKeys\(\)\.hasOnly\(\['categories',\s*'updatedAt'\]\)/);
+});

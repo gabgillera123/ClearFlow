@@ -34,6 +34,10 @@
           "type": "number",
           "description": "Target savings amount per month."
         },
+        "categories": {
+          "type": "object",
+          "description": "Custom and active category lists keyed by cashflow type (outflow, inflow, savings; 1 to 30 entries each, max 40 chars per name)."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -77,24 +81,9 @@
         },
         "category": {
           "type": "string",
-          "enum": [
-            "Housing",
-            "Groceries",
-            "Dining",
-            "Transport",
-            "Utilities",
-            "Health",
-            "Entertainment",
-            "Shopping",
-            "Salary",
-            "Freelance",
-            "Investments",
-            "Emergency Fund",
-            "Savings Transfer",
-            "Other"
-          ],
+          "minLength": 1,
           "maxLength": 40,
-          "description": "Budget or cashflow category."
+          "description": "Default or user-defined cashflow category."
         },
         "date": {
           "type": "string",
@@ -155,19 +144,9 @@
         },
         "category": {
           "type": "string",
-          "enum": [
-            "Housing",
-            "Groceries",
-            "Dining",
-            "Transport",
-            "Utilities",
-            "Health",
-            "Entertainment",
-            "Shopping",
-            "Other"
-          ],
+          "minLength": 1,
           "maxLength": 40,
-          "description": "Expense category governed by this budget."
+          "description": "Default or user-defined expense category governed by this budget."
         },
         "limitAmount": {
           "type": "number",

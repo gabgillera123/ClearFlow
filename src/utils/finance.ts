@@ -1,10 +1,10 @@
 import {
-  ALL_CATEGORIES,
   BudgetCategoryProgress,
   BudgetStatus,
+  CategoryCatalog,
   CategorySpendPoint,
   CurrencyCode,
-  EXPENSE_CATEGORIES,
+  DEFAULT_CATEGORY_CATALOG,
   ExpenseCategory,
   MonthlyBudget,
   MonthlySummary,
@@ -18,6 +18,8 @@ import {
 export const MAX_TITLE_LENGTH = 120;
 export const MAX_NOTE_LENGTH = 300;
 export const MAX_GOAL_NAME_LENGTH = 80;
+export const MAX_CATEGORY_LENGTH = 40;
+export const MAX_CATEGORIES_PER_TYPE = 30;
 export const MAX_AMOUNT = 100000000;
 export const DATE_REGEX = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 export const MONTH_KEY_REGEX = /^[0-9]{4}-[0-9]{2}$/;
@@ -188,9 +190,7 @@ export function computeBudgetProgress(
   const spentByCategory = new Map<ExpenseCategory, number>();
 
   for (const tx of monthOutflows) {
-    const cat = (EXPENSE_CATEGORIES.includes(tx.category as ExpenseCategory)
-      ? tx.category
-      : 'Other') as ExpenseCategory;
+    const cat = tx.category.trim() || 'Other';
     spentByCategory.set(cat, roundMoney((spentByCategory.get(cat) ?? 0) + tx.amount));
   }
 
@@ -264,9 +264,7 @@ export function computeCategoryBreakdown(
 
   let totalSpent = 0;
   for (const tx of monthOutflows) {
-    const cat = (EXPENSE_CATEGORIES.includes(tx.category as ExpenseCategory)
-      ? tx.category
-      : 'Other') as ExpenseCategory;
+    const cat = tx.category.trim() || 'Other';
     spentMap.set(cat, roundMoney((spentMap.get(cat) ?? 0) + tx.amount));
     totalSpent += tx.amount;
   }
@@ -371,8 +369,12 @@ export function validateTransactionInput(input: TransactionInput): ValidationRes
     errors.type = 'Choose a valid cashflow type.';
   }
 
-  if (!ALL_CATEGORIES.includes(input.category)) {
+  const normalizedCategory = normalizeCategoryName(input.category);
+
+  if (!normalizedCategory) {
     errors.category = 'Choose a valid category.';
+  } else if (normalizedCategory.length > MAX_CATEGORY_LENGTH) {
+    errors.category = `Keep category names under ${MAX_CATEGORY_LENGTH} characters.`;
   }
 
   if (!DATE_REGEX.test(input.date)) {
@@ -398,7 +400,7 @@ export function validateTransactionInput(input: TransactionInput): ValidationRes
       type: input.type,
       title,
       amount: roundMoney(parsedAmount),
-      category: input.category,
+      category: normalizedCategory,
       date: input.date,
       monthKey: toMonthKey(input.date),
       ...(note ? { note } : {}),
@@ -414,9 +416,12 @@ export function validateBudgetInput(input: {
 }): ValidationResult<{ category: ExpenseCategory; limitAmount: number; monthKey: string }> {
   const errors: Record<string, string> = {};
   const parsed = typeof input.limitAmount === 'number' ? input.limitAmount : Number(input.limitAmount);
+  const normalizedCategory = normalizeCategoryName(input.category);
 
-  if (!EXPENSE_CATEGORIES.includes(input.category)) {
+  if (!normalizedCategory) {
     errors.category = 'Choose a valid expense category.';
+  } else if (normalizedCategory.length > MAX_CATEGORY_LENGTH) {
+    errors.category = `Keep category names under ${MAX_CATEGORY_LENGTH} characters.`;
   }
   if (!Number.isFinite(parsed) || parsed <= 0) {
     errors.limitAmount = 'Enter a monthly budget limit greater than zero.';
@@ -435,7 +440,7 @@ export function validateBudgetInput(input: {
     valid: true,
     errors: {},
     sanitized: {
-      category: input.category,
+      category: normalizedCategory,
       limitAmount: roundMoney(parsed),
       monthKey: input.monthKey,
     },
@@ -500,4 +505,139 @@ export function generateSafeId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 10);
   const ts = Date.now().toString(36);
   return `${prefix}_${ts}_${rand}`.replace(/[^a-zA-Z0-9_\-]/g, '');
+}
+
+export function normalizeCategoryName(raw: string): string {
+  return raw.trim().replace(/\s+/g, ' ');
+}
+
+export function sanitizeCategoryList(list: unknown, fallback: readonly string[]): string[] {
+  if (!Array.isArray(list)) return [...fallback];
+  const seen = new Set<string>();
+  const clean: string[] = [];
+  for (const item of list) {
+    if (typeof item !== 'string') continue;
+    const normalized = normalizeCategoryName(item).slice(0, MAX_CATEGORY_LENGTH);
+    if (!normalized) continue;
+    const key = normalized.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    clean.push(normalized);
+    if (clean.length >= MAX_CATEGORIES_PER_TYPE) break;
+  }
+  return clean.length > 0 ? clean : [...fallback];
+}
+
+export function normalizeCategoryCatalog(raw?: Partial<CategoryCatalog> | null): CategoryCatalog {
+  return {
+    outflow: sanitizeCategoryList(raw?.outflow, DEFAULT_CATEGORY_CATALOG.outflow),
+    inflow: sanitizeCategoryList(raw?.inflow, DEFAULT_CATEGORY_CATALOG.inflow),
+    savings: sanitizeCategoryList(raw?.savings, DEFAULT_CATEGORY_CATALOG.savings),
+  };
+}
+
+export function addCategoryToCatalog(
+  catalog: CategoryCatalog,
+  type: TransactionType,
+  rawName: string,
+): { ok: boolean; catalog: CategoryCatalog; category?: string; error?: string } {
+  const name = normalizeCategoryName(rawName);
+  const current = catalog[type];
+
+  if (!name) {
+    return { ok: false, catalog, error: 'Enter a category name.' };
+  }
+  if (name.length > MAX_CATEGORY_LENGTH) {
+    return {
+      ok: false,
+      catalog,
+      error: `Keep category names under ${MAX_CATEGORY_LENGTH} characters.`,
+    };
+  }
+  if (current.some((item) => item.toLowerCase() === name.toLowerCase())) {
+    return { ok: false, catalog, error: 'That category already exists.' };
+  }
+  if (current.length >= MAX_CATEGORIES_PER_TYPE) {
+    return {
+      ok: false,
+      catalog,
+      error: `Maximum of ${MAX_CATEGORIES_PER_TYPE} categories per cashflow type reached.`,
+    };
+  }
+
+  return {
+    ok: true,
+    category: name,
+    catalog: {
+      ...catalog,
+      [type]: [...current, name],
+    },
+  };
+}
+
+export function removeCategoryFromCatalog(
+  catalog: CategoryCatalog,
+  type: TransactionType,
+  categoryName: string,
+): { ok: boolean; catalog: CategoryCatalog; error?: string } {
+  const current = catalog[type];
+  const exists = current.some((item) => item === categoryName);
+  if (!exists) {
+    return { ok: false, catalog, error: 'Category not found.' };
+  }
+  if (current.length <= 1) {
+    return {
+      ok: false,
+      catalog,
+      error: 'Keep at least one category for this cashflow type.',
+    };
+  }
+
+  return {
+    ok: true,
+    catalog: {
+      ...catalog,
+      [type]: current.filter((item) => item !== categoryName),
+    },
+  };
+}
+
+export function getAllUniqueCategories(
+  catalog: CategoryCatalog,
+  transactions: readonly Transaction[] = [],
+): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  const pushUnique = (value: string) => {
+    const clean = normalizeCategoryName(value);
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push(clean);
+  };
+
+  for (const c of catalog.outflow) pushUnique(c);
+  for (const c of catalog.inflow) pushUnique(c);
+  for (const c of catalog.savings) pushUnique(c);
+  for (const tx of transactions) pushUnique(tx.category);
+  return result;
+}
+
+export function buildSafeBudgetDocId(monthKey: string, category: string): string {
+  const monthPart = monthKey.replace(/[^0-9]/g, '').slice(0, 6);
+  const slug = normalizeCategoryName(category)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 48);
+  // Deterministic short hash prevents collisions between e.g. "Pet Care" and "Pet-Care" or non-ASCII names
+  let hash = 2166136261;
+  const canonical = normalizeCategoryName(category).toLowerCase();
+  for (let i = 0; i < canonical.length; i++) {
+    hash ^= canonical.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const hashHex = (hash >>> 0).toString(36);
+  return `budget_${monthPart}_${slug || 'custom'}_${hashHex}`.slice(0, 128);
 }

@@ -44,37 +44,33 @@ service cloud.firestore {
       return val is string && val.size() <= 16 && val in ['inflow', 'outflow', 'savings'];
     }
 
+    function isValidCategoryName(val) {
+      return val is string && val.size() >= 1 && val.size() <= 40;
+    }
+
+    function isValidCategoryList(arr) {
+      return arr is list
+        && arr.size() >= 1
+        && arr.size() <= 30
+        && isValidCategoryName(arr[0])
+        && isValidCategoryName(arr[arr.size() - 1]);
+    }
+
+    function isValidCategoryCatalog(cat) {
+      return cat is map
+        && cat.keys().hasAll(['outflow', 'inflow', 'savings'])
+        && cat.keys().hasOnly(['outflow', 'inflow', 'savings'])
+        && isValidCategoryList(cat.outflow)
+        && isValidCategoryList(cat.inflow)
+        && isValidCategoryList(cat.savings);
+    }
+
     function isValidExpenseCategory(val) {
-      return val is string && val.size() <= 40 && val in [
-        'Housing',
-        'Groceries',
-        'Dining',
-        'Transport',
-        'Utilities',
-        'Health',
-        'Entertainment',
-        'Shopping',
-        'Other'
-      ];
+      return isValidCategoryName(val);
     }
 
     function isValidTransactionCategory(val) {
-      return val is string && val.size() <= 40 && val in [
-        'Housing',
-        'Groceries',
-        'Dining',
-        'Transport',
-        'Utilities',
-        'Health',
-        'Entertainment',
-        'Shopping',
-        'Salary',
-        'Freelance',
-        'Investments',
-        'Emergency Fund',
-        'Savings Transfer',
-        'Other'
-      ];
+      return isValidCategoryName(val);
     }
 
     function isValidDateString(val) {
@@ -102,6 +98,7 @@ service cloud.firestore {
           'email',
           'currency',
           'monthlySavingsTarget',
+          'categories',
           'createdAt',
           'updatedAt'
         ])
@@ -118,6 +115,7 @@ service cloud.firestore {
         && data.monthlySavingsTarget is number
         && data.monthlySavingsTarget >= 0
         && data.monthlySavingsTarget <= 100000000
+        && (!('categories' in data) || isValidCategoryCatalog(data.categories))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -247,9 +245,11 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'currency', 'monthlySavingsTarget', 'updatedAt'])
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'currency', 'monthlySavingsTarget', 'categories', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'currency', 'monthlySavingsTarget', 'updatedAt'])
           || incoming().diff(existing()).affectedKeys().hasOnly(['currency', 'updatedAt'])
           || incoming().diff(existing()).affectedKeys().hasOnly(['monthlySavingsTarget', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['categories', 'updatedAt'])
           || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt'])
         );
       allow delete: if false;

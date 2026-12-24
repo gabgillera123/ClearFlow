@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Plus, Search, Trash2 } from 'lucide-react';
 import {
-  ALL_CATEGORIES,
   CurrencyCode,
   Transaction,
   TransactionCategory,
@@ -17,6 +16,7 @@ import {
 
 interface HistoryViewProps {
   transactions: readonly Transaction[];
+  categories: readonly string[];
   selectedMonth: string;
   currency: CurrencyCode;
   onDeleteTransaction: (tx: Transaction) => Promise<void>;
@@ -32,6 +32,7 @@ const TYPE_FILTERS: readonly { id: 'all' | TransactionType; label: string }[] = 
 
 export function HistoryView({
   transactions,
+  categories,
   selectedMonth,
   currency,
   onDeleteTransaction,
@@ -105,7 +106,7 @@ export function HistoryView({
               className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBDCE8] bg-white text-sm text-[#0B253A] focus:border-[#0F5CA8]"
             >
               <option value="all">All categories</option>
-              {ALL_CATEGORIES.map((cat) => (
+              {categories.map((cat) => (
                 <option key={cat} value={cat}>
                   {cat}
                 </option>

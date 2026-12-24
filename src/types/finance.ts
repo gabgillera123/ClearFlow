@@ -2,24 +2,21 @@ export type CurrencyCode = 'USD' | 'EUR' | 'GBP' | 'CAD' | 'AUD' | 'PHP';
 
 export type TransactionType = 'inflow' | 'outflow' | 'savings';
 
-export type ExpenseCategory =
-  | 'Housing'
-  | 'Groceries'
-  | 'Dining'
-  | 'Transport'
-  | 'Utilities'
-  | 'Health'
-  | 'Entertainment'
-  | 'Shopping'
-  | 'Other';
+export type ExpenseCategory = string;
 
-export type IncomeCategory = 'Salary' | 'Freelance' | 'Investments' | 'Other';
+export type IncomeCategory = string;
 
-export type SavingsCategory = 'Emergency Fund' | 'Savings Transfer' | 'Investments' | 'Other';
+export type SavingsCategory = string;
 
-export type TransactionCategory = ExpenseCategory | IncomeCategory | SavingsCategory;
+export type TransactionCategory = string;
 
-export const EXPENSE_CATEGORIES: readonly ExpenseCategory[] = [
+export interface CategoryCatalog {
+  outflow: string[];
+  inflow: string[];
+  savings: string[];
+}
+
+export const EXPENSE_CATEGORIES: readonly string[] = [
   'Housing',
   'Groceries',
   'Dining',
@@ -31,21 +28,27 @@ export const EXPENSE_CATEGORIES: readonly ExpenseCategory[] = [
   'Other',
 ] as const;
 
-export const INFLOW_CATEGORIES: readonly IncomeCategory[] = [
+export const INFLOW_CATEGORIES: readonly string[] = [
   'Salary',
   'Freelance',
   'Investments',
   'Other',
 ] as const;
 
-export const SAVINGS_CATEGORIES: readonly SavingsCategory[] = [
+export const SAVINGS_CATEGORIES: readonly string[] = [
   'Emergency Fund',
   'Savings Transfer',
   'Investments',
   'Other',
 ] as const;
 
-export const ALL_CATEGORIES: readonly TransactionCategory[] = [
+export const DEFAULT_CATEGORY_CATALOG: CategoryCatalog = {
+  outflow: [...EXPENSE_CATEGORIES],
+  inflow: [...INFLOW_CATEGORIES],
+  savings: [...SAVINGS_CATEGORIES],
+};
+
+export const ALL_CATEGORIES: readonly string[] = [
   'Housing',
   'Groceries',
   'Dining',
@@ -110,6 +113,7 @@ export interface SavingsGoal {
 export interface UserPreferences {
   currency: CurrencyCode;
   monthlySavingsTarget: number;
+  categories?: CategoryCatalog;
 }
 
 export type ActiveTab = 'dashboard' | 'history' | 'budgets' | 'savings';

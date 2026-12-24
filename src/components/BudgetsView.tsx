@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import {
   Bar,
@@ -13,12 +13,12 @@ import {
 import {
   BudgetCategoryProgress,
   CurrencyCode,
-  EXPENSE_CATEGORIES,
   ExpenseCategory,
   MonthlyBudget,
   MonthlySummary,
 } from '../types/finance';
 import { formatAxisCurrency, formatCurrency, formatMonthLabel } from '../utils/finance';
+import { CategorySelect } from './CategorySelect';
 
 interface BudgetsViewProps {
   selectedMonth: string;
@@ -26,6 +26,11 @@ interface BudgetsViewProps {
   summary: MonthlySummary;
   budgetProgress: readonly BudgetCategoryProgress[];
   budgets: readonly MonthlyBudget[];
+  expenseCategories: readonly ExpenseCategory[];
+  onAddExpenseCategory: (
+    name: string,
+  ) => Promise<{ ok: boolean; category?: string; error?: string }>;
+  onRemoveExpenseCategory: (name: string) => Promise<{ ok: boolean; error?: string }>;
   onUpsertBudget: (input: {
     category: ExpenseCategory;
     limitAmount: number | string;
@@ -46,15 +51,26 @@ export function BudgetsView({
   summary,
   budgetProgress,
   budgets,
+  expenseCategories,
+  onAddExpenseCategory,
+  onRemoveExpenseCategory,
   onUpsertBudget,
   onDeleteBudget,
 }: BudgetsViewProps) {
-  const [category, setCategory] = useState<ExpenseCategory>('Groceries');
+  const [category, setCategory] = useState<ExpenseCategory>(
+    expenseCategories[0] ?? 'Groceries',
+  );
   const [limitAmount, setLimitAmount] = useState('');
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState('');
   const [editError, setEditError] = useState('');
+
+  useEffect(() => {
+    if (expenseCategories.length > 0 && !expenseCategories.includes(category)) {
+      setCategory(expenseCategories[0]);
+    }
+  }, [expenseCategories, category]);
 
   const monthLabel = formatMonthLabel(selectedMonth, 'long');
   const overCount = budgetProgress.filter((b) => b.status === 'over_budget').length;
@@ -245,18 +261,16 @@ export function BudgetsView({
                 <label htmlFor="budget-category" className="block text-sm font-medium text-[#0B253A] mb-1.5">
                   Expense category
                 </label>
-                <select
+                <CategorySelect
                   id="budget-category"
+                  cashflowType="outflow"
+                  categories={expenseCategories}
                   value={category}
-                  onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
-                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#CBDCE8] bg-white text-sm text-[#0B253A] focus:border-[#0F5CA8]"
-                >
-                  {EXPENSE_CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setCategory}
+                  onAddCategory={onAddExpenseCategory}
+                  onRemoveCategory={onRemoveExpenseCategory}
+                  accent="blue"
+                />
               </div>
 
               <div>

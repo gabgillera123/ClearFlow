@@ -25,6 +25,7 @@ import {
   computeMonthlySummary,
   filterTransactions,
   formatMonthLabel,
+  getAllUniqueCategories,
   shiftMonthKey,
 } from './utils/finance';
 import { getCurrentMonthKey } from './utils/seedData';
@@ -181,6 +182,11 @@ export default function App() {
         monthKey: selectedMonth,
       }),
     [store.transactions, selectedMonth],
+  );
+
+  const allFilterCategories = useMemo(
+    () => getAllUniqueCategories(store.categories, store.transactions),
+    [store.categories, store.transactions],
   );
 
   const activeNavMeta = NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
@@ -513,6 +519,7 @@ export default function App() {
               {activeTab === 'history' && (
                 <HistoryView
                   transactions={store.transactions}
+                  categories={allFilterCategories}
                   selectedMonth={selectedMonth}
                   currency={store.preferences.currency}
                   onDeleteTransaction={store.deleteTransaction}
@@ -527,6 +534,9 @@ export default function App() {
                   summary={summary}
                   budgetProgress={budgetProgress}
                   budgets={store.budgets}
+                  expenseCategories={store.categories.outflow}
+                  onAddExpenseCategory={(name) => store.addCategory('outflow', name)}
+                  onRemoveExpenseCategory={(name) => store.removeCategory('outflow', name)}
                   onUpsertBudget={store.upsertBudget}
                   onDeleteBudget={store.deleteBudget}
                 />
@@ -584,6 +594,9 @@ export default function App() {
         defaultMonthKey={selectedMonth}
         currency={store.preferences.currency}
         savingsGoals={store.savingsGoals}
+        categoryCatalog={store.categories}
+        onAddCategory={store.addCategory}
+        onRemoveCategory={store.removeCategory}
         onClose={() => setModalOpen(false)}
         onSubmit={store.addTransaction}
       />

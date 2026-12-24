@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  addCategoryToCatalog,
+  buildSafeBudgetDocId,
   computeBudgetProgress,
   computeCategoryBreakdown,
   computeMonthlyCashflowTrend,
@@ -9,12 +11,16 @@ import {
   filterTransactions,
   formatAxisCurrency,
   formatCurrency,
+  getAllUniqueCategories,
   getBudgetStatus,
+  removeCategoryFromCatalog,
   shiftMonthKey,
+  VALID_ID_REGEX,
   validateBudgetInput,
   validateSavingsGoalInput,
   validateTransactionInput,
 } from './finance';
+import { DEFAULT_CATEGORY_CATALOG } from '../types/finance';
 import { createSeedDataset } from './seedData';
 
 test('computeMonthlySummary accurately totals inflow, outflow, savings, and budget remaining', () => {
@@ -168,4 +174,83 @@ test('shiftMonthKey handles year boundaries and formatCurrency/formatAxisCurrenc
   assert.equal(formatAxisCurrency(400, 'USD'), '$400');
   assert.equal(formatAxisCurrency(1600, 'USD'), '$1.6K');
   assert.equal(formatAxisCurrency(8000, 'USD'), '$8K');
+});
+
+test('custom category catalog supports adding per cashflow type, duplicate protection, and safe removal', () => {
+  const addedOutflow = addCategoryToCatalog(DEFAULT_CATEGORY_CATALOG, 'outflow', '  Pet   Care  ');
+  assert.equal(addedOutflow.ok, true);
+  assert.equal(addedOutflow.category, 'Pet Care');
+  assert.ok(addedOutflow.catalog.outflow.includes('Pet Care'));
+  assert.ok(!addedOutflow.catalog.inflow.includes('Pet Care'));
+
+  const dup = addCategoryToCatalog(addedOutflow.catalog, 'outflow', 'pet care');
+  assert.equal(dup.ok, false);
+  assert.match(dup.error ?? '', /already exists/i);
+
+  const addedInflow = addCategoryToCatalog(addedOutflow.catalog, 'inflow', 'Bonus');
+  assert.equal(addedInflow.ok, true);
+  assert.ok(addedInflow.catalog.inflow.includes('Bonus'));
+
+  const removed = removeCategoryFromCatalog(addedInflow.catalog, 'outflow', 'Dining');
+  assert.equal(removed.ok, true);
+  assert.ok(!removed.catalog.outflow.includes('Dining'));
+
+  // Refuses removing the last remaining category
+  const singleCatalog = { outflow: ['Only One'], inflow: ['Salary'], savings: ['Emergency Fund'] };
+  const blocked = removeCategoryFromCatalog(singleCatalog, 'outflow', 'Only One');
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.error ?? '', /at least one/i);
+});
+
+test('custom categories work in validation, analytics, history list, and safe Firestore budget IDs', () => {
+  const txCheck = validateTransactionInput({
+    type: 'outflow',
+    title: 'Vet Visit',
+    amount: 95,
+    category: 'Pet Care',
+    date: '2026-12-23',
+  });
+  assert.equal(txCheck.valid, true);
+  assert.equal(txCheck.sanitized?.category, 'Pet Care');
+
+  const budgetCheck = validateBudgetInput({
+    category: 'Pet Care',
+    limitAmount: 150,
+    monthKey: '2026-12',
+  });
+  assert.equal(budgetCheck.valid, true);
+
+  const safeBudgetId = buildSafeBudgetDocId('2026-12', 'Coffee & Tea (Morning)');
+  assert.match(safeBudgetId, VALID_ID_REGEX);
+
+  const customTx = {
+    id: 'tx_custom_1',
+    userId: 'u1',
+    type: 'outflow' as const,
+    title: 'Vet Visit',
+    amount: 95,
+    category: 'Pet Care',
+    date: '2026-12-23',
+    monthKey: '2026-12',
+  };
+  const customBudget = {
+    id: safeBudgetId,
+    userId: 'u1',
+    monthKey: '2026-12',
+    category: 'Pet Care',
+    limitAmount: 150,
+  };
+  const progress = computeBudgetProgress([customTx], [customBudget], '2026-12');
+  assert.equal(progress[0].category, 'Pet Care');
+  assert.equal(progress[0].spentAmount, 95);
+
+  const breakdown = computeCategoryBreakdown([customTx], [customBudget], '2026-12');
+  assert.equal(breakdown[0].category, 'Pet Care');
+  assert.equal(breakdown[0].spent, 95);
+
+  const uniqueCats = getAllUniqueCategories(
+    { outflow: ['Housing'], inflow: ['Salary'], savings: ['Emergency Fund'] },
+    [customTx],
+  );
+  assert.ok(uniqueCats.includes('Pet Care'));
 });

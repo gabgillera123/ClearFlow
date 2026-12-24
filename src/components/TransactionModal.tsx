@@ -1,16 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import {
+  CategoryCatalog,
   CurrencyCode,
-  EXPENSE_CATEGORIES,
-  INFLOW_CATEGORIES,
-  SAVINGS_CATEGORIES,
   SavingsGoal,
   TransactionCategory,
   TransactionType,
 } from '../types/finance';
 import { MAX_NOTE_LENGTH, MAX_TITLE_LENGTH, TransactionInput } from '../utils/finance';
 import { getTodayDateString } from '../utils/seedData';
+import { CategorySelect } from './CategorySelect';
 
 interface TransactionModalProps {
   isOpen: boolean;
@@ -18,6 +17,15 @@ interface TransactionModalProps {
   defaultMonthKey: string;
   currency: CurrencyCode;
   savingsGoals: readonly SavingsGoal[];
+  categoryCatalog: CategoryCatalog;
+  onAddCategory: (
+    type: TransactionType,
+    name: string,
+  ) => Promise<{ ok: boolean; category?: string; error?: string }>;
+  onRemoveCategory: (
+    type: TransactionType,
+    name: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
   onClose: () => void;
   onSubmit: (input: TransactionInput) => Promise<{ ok: boolean; errors?: Record<string, string> }>;
 }
@@ -28,25 +36,24 @@ const TYPE_OPTIONS: readonly { value: TransactionType; label: string; hint: stri
   { value: 'savings', label: 'Savings', hint: 'Money set aside' },
 ];
 
-function categoriesForType(type: TransactionType): readonly TransactionCategory[] {
-  if (type === 'inflow') return INFLOW_CATEGORIES;
-  if (type === 'savings') return SAVINGS_CATEGORIES;
-  return EXPENSE_CATEGORIES;
-}
-
 export function TransactionModal({
   isOpen,
   initialType = 'outflow',
   defaultMonthKey,
   currency,
   savingsGoals,
+  categoryCatalog,
+  onAddCategory,
+  onRemoveCategory,
   onClose,
   onSubmit,
 }: TransactionModalProps) {
   const [type, setType] = useState<TransactionType>(initialType);
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState<TransactionCategory>(categoriesForType(initialType)[0]);
+  const [category, setCategory] = useState<TransactionCategory>(
+    categoryCatalog[initialType][0] ?? 'Other',
+  );
   const [date, setDate] = useState(getTodayDateString());
   const [note, setNote] = useState('');
   const [savingsGoalId, setSavingsGoalId] = useState('');
@@ -58,13 +65,22 @@ export function TransactionModal({
     setType(initialType);
     setTitle('');
     setAmount('');
-    setCategory(categoriesForType(initialType)[0]);
+    setCategory(categoryCatalog[initialType][0] ?? 'Other');
     const today = getTodayDateString();
     setDate(today.startsWith(defaultMonthKey) ? today : `${defaultMonthKey}-15`);
     setNote('');
     setSavingsGoalId('');
     setErrors({});
   }, [isOpen, initialType, defaultMonthKey]);
+
+  const availableCategories = categoryCatalog[type];
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (availableCategories.length > 0 && !availableCategories.includes(category)) {
+      setCategory(availableCategories[0]);
+    }
+  }, [isOpen, availableCategories, category]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -77,13 +93,11 @@ export function TransactionModal({
 
   if (!isOpen) return null;
 
-  const availableCategories = categoriesForType(type);
-
   const handleTypeChange = (nextType: TransactionType) => {
     setType(nextType);
-    const nextCats = categoriesForType(nextType);
+    const nextCats = categoryCatalog[nextType];
     if (!nextCats.includes(category)) {
-      setCategory(nextCats[0]);
+      setCategory(nextCats[0] ?? 'Other');
     }
     if (nextType !== 'savings') {
       setSavingsGoalId('');
@@ -264,18 +278,24 @@ export function TransactionModal({
             <label htmlFor="tx-category" className="block text-sm font-medium text-[#0B253A] mb-1.5">
               Category
             </label>
-            <select
+            <CategorySelect
               id="tx-category"
+              cashflowType={type}
+              categories={availableCategories}
               value={category}
-              onChange={(e) => setCategory(e.target.value as TransactionCategory)}
-              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#CBDCE8] bg-white text-sm text-[#0B253A] focus:border-[#0F5CA8]"
-            >
-              {availableCategories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
+              onChange={(nextCat) => {
+                setCategory(nextCat);
+                if (errors.category) setErrors((prev) => ({ ...prev, category: '' }));
+              }}
+              onAddCategory={(name) => onAddCategory(type, name)}
+              onRemoveCategory={(name) => onRemoveCategory(type, name)}
+              accent={type === 'savings' ? 'green' : 'blue'}
+            />
+            {errors.category && (
+              <p role="alert" className="text-xs font-medium text-[#BE123C] mt-1">
+                {errors.category}
+              </p>
+            )}
           </div>
 
           {/* Optional Savings Goal Link */}
