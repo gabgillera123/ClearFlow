@@ -1,0 +1,768 @@
+import { useCallback, useEffect, useState } from 'react';
+import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  limit,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
+import {
+  CurrencyCode,
+  ExpenseCategory,
+  MonthlyBudget,
+  SavingsGoal,
+  Transaction,
+  UserPreferences,
+} from '../types/finance';
+import {
+  generateSafeId,
+  roundMoney,
+  TransactionInput,
+  validateBudgetInput,
+  validateSavingsGoalInput,
+  validateTransactionInput,
+} from '../utils/finance';
+import {
+  createSeedDataset,
+  getCurrentMonthKey,
+  getTodayDateString,
+  LocalFinanceDataset,
+} from '../utils/seedData';
+
+const LOCAL_STORAGE_KEY = 'clearflow_workspace_v1';
+
+function loadLocalDataset(): LocalFinanceDataset {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<LocalFinanceDataset>;
+      if (
+        Array.isArray(parsed.transactions) &&
+        Array.isArray(parsed.budgets) &&
+        Array.isArray(parsed.savingsGoals)
+      ) {
+        return {
+          transactions: parsed.transactions,
+          budgets: parsed.budgets,
+          savingsGoals: parsed.savingsGoals,
+          preferences: parsed.preferences ?? { currency: 'USD', monthlySavingsTarget: 1500 },
+        };
+      }
+    }
+  } catch {
+    // Fall back to fresh deterministic seed dataset
+  }
+  return createSeedDataset('local-user');
+}
+
+function saveLocalDataset(dataset: LocalFinanceDataset) {
+  try {
+    window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(dataset));
+  } catch {
+    // Ignore storage quota issues in restricted browsers
+  }
+}
+
+function timestampToIso(value: unknown): string | undefined {
+  if (value instanceof Timestamp) {
+    return value.toDate().toISOString();
+  }
+  if (typeof value === 'string') return value;
+  return undefined;
+}
+
+export function useFinanceStore() {
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [profileReady, setProfileReady] = useState(false);
+  const [loadingCloud, setLoadingCloud] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState<string>('');
+
+  const [localData, setLocalData] = useState<LocalFinanceDataset>(() => loadLocalDataset());
+
+  const [cloudTransactions, setCloudTransactions] = useState<Transaction[]>([]);
+  const [cloudBudgets, setCloudBudgets] = useState<MonthlyBudget[]>([]);
+  const [cloudGoals, setCloudGoals] = useState<SavingsGoal[]>([]);
+  const [cloudPreferences, setCloudPreferences] = useState<UserPreferences>({
+    currency: 'USD',
+    monthlySavingsTarget: 1500,
+  });
+
+  const isCloudMode = Boolean(authReady && user);
+
+  const announce = useCallback((msg: string) => {
+    setAnnouncement('');
+    window.setTimeout(() => setAnnouncement(msg), 20);
+  }, []);
+
+  // Persist local mode edits
+  useEffect(() => {
+    saveLocalDataset(localData);
+  }, [localData]);
+
+  // Subscribe to Firebase Auth state
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+      if (!nextUser) {
+        setProfileReady(false);
+        setLoadingCloud(false);
+      }
+    });
+    return unsub;
+  }, []);
+
+  // Ensure /users/{uid} profile doc exists before reading/writing subcollections
+  useEffect(() => {
+    const uid = user?.uid;
+    if (!authReady || !uid) return;
+
+    let cancelled = false;
+    setLoadingCloud(true);
+    setErrorMessage(null);
+
+    async function ensureUserProfile(activeUid: string) {
+      const profilePath = `users/${activeUid}`;
+      const profileRef = doc(db, 'users', activeUid);
+      try {
+        const snap = await getDoc(profileRef);
+        if (!snap.exists()) {
+          await setDoc(profileRef, {
+            uid: activeUid,
+            displayName: (user?.displayName || 'ClearFlow Member').slice(0, 100),
+            email: (user?.email || 'member@clearflow.local').slice(0, 200),
+            currency: 'USD',
+            monthlySavingsTarget: 1500,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          if (!cancelled) {
+            setCloudPreferences({ currency: 'USD', monthlySavingsTarget: 1500 });
+          }
+        } else {
+          const data = snap.data();
+          if (!cancelled) {
+            setCloudPreferences({
+              currency: (data.currency as CurrencyCode) || 'USD',
+              monthlySavingsTarget:
+                typeof data.monthlySavingsTarget === 'number' ? data.monthlySavingsTarget : 1500,
+            });
+          }
+        }
+        if (!cancelled) {
+          setProfileReady(true);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setLoadingCloud(false);
+          setErrorMessage('Could not initialize your cloud profile. Using local view until reconnected.');
+        }
+        handleFirestoreError(err, OperationType.WRITE, profilePath);
+      }
+    }
+
+    void ensureUserProfile(uid);
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user]);
+
+  // Attach bounded, owner-scoped Firestore listeners only when authenticated & profile is ready
+  useEffect(() => {
+    const uid = user?.uid;
+    if (!authReady || !uid || !profileReady) return;
+
+    let txLoaded = false;
+    let budgetLoaded = false;
+    let goalLoaded = false;
+
+    const markReady = () => {
+      if (txLoaded && budgetLoaded && goalLoaded) {
+        setLoadingCloud(false);
+      }
+    };
+
+    const txPath = `users/${uid}/transactions`;
+    const txQuery = query(
+      collection(db, 'users', uid, 'transactions'),
+      where('userId', '==', uid),
+      limit(250),
+    );
+    const unsubTx = onSnapshot(
+      txQuery,
+      (snapshot) => {
+        const rows: Transaction[] = snapshot.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            userId: data.userId,
+            type: data.type,
+            title: data.title,
+            amount: data.amount,
+            category: data.category,
+            date: data.date,
+            monthKey: data.monthKey,
+            ...(data.note ? { note: data.note } : {}),
+            ...(data.savingsGoalId ? { savingsGoalId: data.savingsGoalId } : {}),
+            createdAt: timestampToIso(data.createdAt),
+            updatedAt: timestampToIso(data.updatedAt),
+          };
+        });
+        setCloudTransactions(rows);
+        txLoaded = true;
+        markReady();
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, txPath),
+    );
+
+    const budgetPath = `users/${uid}/budgets`;
+    const budgetQuery = query(
+      collection(db, 'users', uid, 'budgets'),
+      where('userId', '==', uid),
+      limit(100),
+    );
+    const unsubBudgets = onSnapshot(
+      budgetQuery,
+      (snapshot) => {
+        const rows: MonthlyBudget[] = snapshot.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            userId: data.userId,
+            monthKey: data.monthKey,
+            category: data.category,
+            limitAmount: data.limitAmount,
+            createdAt: timestampToIso(data.createdAt),
+            updatedAt: timestampToIso(data.updatedAt),
+          };
+        });
+        setCloudBudgets(rows);
+        budgetLoaded = true;
+        markReady();
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, budgetPath),
+    );
+
+    const goalPath = `users/${uid}/savingsGoals`;
+    const goalQuery = query(
+      collection(db, 'users', uid, 'savingsGoals'),
+      where('userId', '==', uid),
+      limit(50),
+    );
+    const unsubGoals = onSnapshot(
+      goalQuery,
+      (snapshot) => {
+        const rows: SavingsGoal[] = snapshot.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            userId: data.userId,
+            name: data.name,
+            targetAmount: data.targetAmount,
+            savedAmount: data.savedAmount,
+            targetDate: data.targetDate,
+            createdAt: timestampToIso(data.createdAt),
+            updatedAt: timestampToIso(data.updatedAt),
+          };
+        });
+        setCloudGoals(rows);
+        goalLoaded = true;
+        markReady();
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, goalPath),
+    );
+
+    return () => {
+      unsubTx();
+      unsubBudgets();
+      unsubGoals();
+    };
+  }, [authReady, user?.uid, profileReady]);
+
+  const signInWithGoogle = useCallback(async () => {
+    setAuthBusy(true);
+    setErrorMessage(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+      announce('Signed in with Google. Cloud sync is active.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Sign-in failed.';
+      if (!msg.includes('popup-closed-by-user')) {
+        setErrorMessage('Could not complete Google sign-in. Please try again.');
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  }, [announce]);
+
+  const signOutUser = useCallback(async () => {
+    setAuthBusy(true);
+    try {
+      await signOut(auth);
+      announce('Signed out. Switched back to local workspace.');
+    } finally {
+      setAuthBusy(false);
+    }
+  }, [announce]);
+
+  const addTransaction = useCallback(
+    async (input: TransactionInput): Promise<{ ok: boolean; errors?: Record<string, string> }> => {
+      const check = validateTransactionInput(input);
+      if (!check.valid || !check.sanitized) {
+        return { ok: false, errors: check.errors };
+      }
+
+      const clean = check.sanitized;
+      const newId = generateSafeId('tx');
+
+      if (!isCloudMode || !user) {
+        const nowIso = new Date().toISOString();
+        const tx: Transaction = {
+          id: newId,
+          userId: 'local-user',
+          ...clean,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        setLocalData((prev) => {
+          const nextGoals = clean.savingsGoalId
+            ? prev.savingsGoals.map((g) =>
+                g.id === clean.savingsGoalId
+                  ? { ...g, savedAmount: roundMoney(g.savedAmount + clean.amount), updatedAt: nowIso }
+                  : g,
+              )
+            : prev.savingsGoals;
+          return {
+            ...prev,
+            transactions: [tx, ...prev.transactions],
+            savingsGoals: nextGoals,
+          };
+        });
+        announce(`Saved ${clean.title}.`);
+        return { ok: true };
+      }
+
+      const uid = user.uid;
+      const txPath = `users/${uid}/transactions/${newId}`;
+      try {
+        const batch = writeBatch(db);
+        const txRef = doc(db, 'users', uid, 'transactions', newId);
+        batch.set(txRef, {
+          userId: uid,
+          type: clean.type,
+          title: clean.title,
+          amount: clean.amount,
+          category: clean.category,
+          date: clean.date,
+          monthKey: clean.monthKey,
+          ...(clean.note ? { note: clean.note } : {}),
+          ...(clean.savingsGoalId ? { savingsGoalId: clean.savingsGoalId } : {}),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+
+        if (clean.type === 'savings' && clean.savingsGoalId) {
+          const targetGoal = cloudGoals.find((g) => g.id === clean.savingsGoalId);
+          if (targetGoal) {
+            const goalRef = doc(db, 'users', uid, 'savingsGoals', clean.savingsGoalId);
+            batch.update(goalRef, {
+              savedAmount: roundMoney(targetGoal.savedAmount + clean.amount),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+
+        await batch.commit();
+        announce(`Saved ${clean.title} to cloud.`);
+        return { ok: true };
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, txPath);
+      }
+    },
+    [isCloudMode, user, cloudGoals, announce],
+  );
+
+  const deleteTransaction = useCallback(
+    async (tx: Transaction) => {
+      if (!isCloudMode || !user) {
+        setLocalData((prev) => ({
+          ...prev,
+          transactions: prev.transactions.filter((item) => item.id !== tx.id),
+        }));
+        announce(`Deleted ${tx.title}.`);
+        return;
+      }
+
+      const path = `users/${user.uid}/transactions/${tx.id}`;
+      try {
+        await deleteDoc(doc(db, 'users', user.uid, 'transactions', tx.id));
+        announce(`Deleted ${tx.title}.`);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, path);
+      }
+    },
+    [isCloudMode, user, announce],
+  );
+
+  const upsertBudget = useCallback(
+    async (input: {
+      category: ExpenseCategory;
+      limitAmount: number | string;
+      monthKey: string;
+    }): Promise<{ ok: boolean; errors?: Record<string, string> }> => {
+      const check = validateBudgetInput(input);
+      if (!check.valid || !check.sanitized) {
+        return { ok: false, errors: check.errors };
+      }
+      const clean = check.sanitized;
+      const activeBudgets = isCloudMode ? cloudBudgets : localData.budgets;
+      const existing = activeBudgets.find(
+        (b) => b.monthKey === clean.monthKey && b.category === clean.category,
+      );
+
+      if (!isCloudMode || !user) {
+        const nowIso = new Date().toISOString();
+        setLocalData((prev) => {
+          if (existing) {
+            return {
+              ...prev,
+              budgets: prev.budgets.map((b) =>
+                b.id === existing.id ? { ...b, limitAmount: clean.limitAmount, updatedAt: nowIso } : b,
+              ),
+            };
+          }
+          const created: MonthlyBudget = {
+            id: generateSafeId('budget'),
+            userId: 'local-user',
+            monthKey: clean.monthKey,
+            category: clean.category,
+            limitAmount: clean.limitAmount,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          };
+          return { ...prev, budgets: [...prev.budgets, created] };
+        });
+        announce(`Updated ${clean.category} budget.`);
+        return { ok: true };
+      }
+
+      const uid = user.uid;
+      if (existing) {
+        const path = `users/${uid}/budgets/${existing.id}`;
+        try {
+          await updateDoc(doc(db, 'users', uid, 'budgets', existing.id), {
+            limitAmount: clean.limitAmount,
+            updatedAt: serverTimestamp(),
+          });
+          announce(`Updated ${clean.category} budget.`);
+          return { ok: true };
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, path);
+        }
+      } else {
+        const budgetId = `budget_${clean.monthKey.replace('-', '')}_${clean.category.toLowerCase()}`;
+        const path = `users/${uid}/budgets/${budgetId}`;
+        try {
+          await setDoc(doc(db, 'users', uid, 'budgets', budgetId), {
+            userId: uid,
+            monthKey: clean.monthKey,
+            category: clean.category,
+            limitAmount: clean.limitAmount,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          announce(`Created ${clean.category} budget.`);
+          return { ok: true };
+        } catch (err) {
+          handleFirestoreError(err, OperationType.CREATE, path);
+        }
+      }
+    },
+    [isCloudMode, user, cloudBudgets, localData.budgets, announce],
+  );
+
+  const deleteBudget = useCallback(
+    async (budget: MonthlyBudget) => {
+      if (!isCloudMode || !user) {
+        setLocalData((prev) => ({
+          ...prev,
+          budgets: prev.budgets.filter((b) => b.id !== budget.id),
+        }));
+        announce(`Removed ${budget.category} budget.`);
+        return;
+      }
+
+      const path = `users/${user.uid}/budgets/${budget.id}`;
+      try {
+        await deleteDoc(doc(db, 'users', user.uid, 'budgets', budget.id));
+        announce(`Removed ${budget.category} budget.`);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, path);
+      }
+    },
+    [isCloudMode, user, announce],
+  );
+
+  const addSavingsGoal = useCallback(
+    async (input: {
+      name: string;
+      targetAmount: number | string;
+      savedAmount: number | string;
+      targetDate: string;
+    }): Promise<{ ok: boolean; errors?: Record<string, string> }> => {
+      const check = validateSavingsGoalInput(input);
+      if (!check.valid || !check.sanitized) {
+        return { ok: false, errors: check.errors };
+      }
+      const clean = check.sanitized;
+      const goalId = generateSafeId('goal');
+
+      if (!isCloudMode || !user) {
+        const nowIso = new Date().toISOString();
+        const created: SavingsGoal = {
+          id: goalId,
+          userId: 'local-user',
+          ...clean,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        setLocalData((prev) => ({
+          ...prev,
+          savingsGoals: [...prev.savingsGoals, created],
+        }));
+        announce(`Created savings goal ${clean.name}.`);
+        return { ok: true };
+      }
+
+      const uid = user.uid;
+      const path = `users/${uid}/savingsGoals/${goalId}`;
+      try {
+        await setDoc(doc(db, 'users', uid, 'savingsGoals', goalId), {
+          userId: uid,
+          name: clean.name,
+          targetAmount: clean.targetAmount,
+          savedAmount: clean.savedAmount,
+          targetDate: clean.targetDate,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        announce(`Created savings goal ${clean.name}.`);
+        return { ok: true };
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, path);
+      }
+    },
+    [isCloudMode, user, announce],
+  );
+
+  const contributeToSavingsGoal = useCallback(
+    async (goal: SavingsGoal, amount: number, activeMonthKey?: string) => {
+      if (!Number.isFinite(amount) || amount <= 0) return;
+      const rounded = roundMoney(amount);
+      const today = getTodayDateString();
+      const dateToUse =
+        activeMonthKey && activeMonthKey !== getCurrentMonthKey() ? `${activeMonthKey}-15` : today;
+      const monthKey = dateToUse.slice(0, 7);
+
+      if (!isCloudMode || !user) {
+        const nowIso = new Date().toISOString();
+        const tx: Transaction = {
+          id: generateSafeId('tx'),
+          userId: 'local-user',
+          type: 'savings',
+          title: `Contribution to ${goal.name}`,
+          amount: rounded,
+          category: 'Savings Transfer',
+          date: dateToUse,
+          monthKey,
+          savingsGoalId: goal.id,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        setLocalData((prev) => ({
+          ...prev,
+          transactions: [tx, ...prev.transactions],
+          savingsGoals: prev.savingsGoals.map((g) =>
+            g.id === goal.id
+              ? { ...g, savedAmount: roundMoney(g.savedAmount + rounded), updatedAt: nowIso }
+              : g,
+          ),
+        }));
+        announce(`Added contribution to ${goal.name}.`);
+        return;
+      }
+
+      const uid = user.uid;
+      const txId = generateSafeId('tx');
+      const goalPath = `users/${uid}/savingsGoals/${goal.id}`;
+      try {
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'users', uid, 'savingsGoals', goal.id), {
+          savedAmount: roundMoney(goal.savedAmount + rounded),
+          updatedAt: serverTimestamp(),
+        });
+        batch.set(doc(db, 'users', uid, 'transactions', txId), {
+          userId: uid,
+          type: 'savings',
+          title: `Contribution to ${goal.name}`.slice(0, 120),
+          amount: rounded,
+          category: 'Savings Transfer',
+          date: dateToUse,
+          monthKey,
+          savingsGoalId: goal.id,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        await batch.commit();
+        announce(`Added contribution to ${goal.name}.`);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, goalPath);
+      }
+    },
+    [isCloudMode, user, announce],
+  );
+
+  const deleteSavingsGoal = useCallback(
+    async (goal: SavingsGoal) => {
+      if (!isCloudMode || !user) {
+        setLocalData((prev) => ({
+          ...prev,
+          savingsGoals: prev.savingsGoals.filter((g) => g.id !== goal.id),
+        }));
+        announce(`Deleted savings goal ${goal.name}.`);
+        return;
+      }
+
+      const path = `users/${user.uid}/savingsGoals/${goal.id}`;
+      try {
+        await deleteDoc(doc(db, 'users', user.uid, 'savingsGoals', goal.id));
+        announce(`Deleted savings goal ${goal.name}.`);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, path);
+      }
+    },
+    [isCloudMode, user, announce],
+  );
+
+  const updatePreferences = useCallback(
+    async (next: Partial<UserPreferences>) => {
+      if (!isCloudMode || !user) {
+        setLocalData((prev) => ({
+          ...prev,
+          preferences: { ...prev.preferences, ...next },
+        }));
+        announce('Updated preferences.');
+        return;
+      }
+
+      const uid = user.uid;
+      const path = `users/${uid}`;
+      const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      if (next.currency) payload.currency = next.currency;
+      if (typeof next.monthlySavingsTarget === 'number' && next.monthlySavingsTarget >= 0) {
+        payload.monthlySavingsTarget = roundMoney(next.monthlySavingsTarget);
+      }
+      try {
+        await updateDoc(doc(db, 'users', uid), payload);
+        setCloudPreferences((prev) => ({ ...prev, ...next }));
+        announce('Updated preferences.');
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, path);
+      }
+    },
+    [isCloudMode, user, announce],
+  );
+
+  // Explicit user-triggered starter data seed for empty cloud accounts (<= 10 docs)
+  const loadStarterDataToCloud = useCallback(async () => {
+    if (!isCloudMode || !user) return;
+    const uid = user.uid;
+    const m0 = getCurrentMonthKey();
+    const seed = createSeedDataset(uid, m0);
+    const starterTxs = seed.transactions.filter((t) => t.monthKey === m0).slice(0, 5);
+    const starterBudgets = seed.budgets.slice(0, 3);
+    const starterGoals = seed.savingsGoals.slice(0, 2);
+
+    const path = `users/${uid}/transactions`;
+    try {
+      const batch = writeBatch(db);
+      for (const tx of starterTxs) {
+        batch.set(doc(db, 'users', uid, 'transactions', tx.id), {
+          userId: uid,
+          type: tx.type,
+          title: tx.title,
+          amount: tx.amount,
+          category: tx.category,
+          date: tx.date,
+          monthKey: tx.monthKey,
+          ...(tx.note ? { note: tx.note } : {}),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      for (const b of starterBudgets) {
+        batch.set(doc(db, 'users', uid, 'budgets', b.id), {
+          userId: uid,
+          monthKey: b.monthKey,
+          category: b.category,
+          limitAmount: b.limitAmount,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      for (const g of starterGoals) {
+        batch.set(doc(db, 'users', uid, 'savingsGoals', g.id), {
+          userId: uid,
+          name: g.name,
+          targetAmount: g.targetAmount,
+          savedAmount: g.savedAmount,
+          targetDate: g.targetDate,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+      announce('Loaded sample budget, goals, and transactions into your cloud workspace.');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, path);
+    }
+  }, [isCloudMode, user, announce]);
+
+  return {
+    user,
+    authReady,
+    isCloudMode,
+    loading: isCloudMode && loadingCloud,
+    authBusy,
+    errorMessage,
+    announcement,
+    transactions: isCloudMode ? cloudTransactions : localData.transactions,
+    budgets: isCloudMode ? cloudBudgets : localData.budgets,
+    savingsGoals: isCloudMode ? cloudGoals : localData.savingsGoals,
+    preferences: isCloudMode ? cloudPreferences : localData.preferences,
+    signInWithGoogle,
+    signOutUser,
+    addTransaction,
+    deleteTransaction,
+    upsertBudget,
+    deleteBudget,
+    addSavingsGoal,
+    contributeToSavingsGoal,
+    deleteSavingsGoal,
+    updatePreferences,
+    loadStarterDataToCloud,
+  };
+}

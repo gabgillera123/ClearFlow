@@ -1,0 +1,6 @@
+{
+  "name": "ClearFlow",
+  "description": "Phone-friendly personal finance dashboard for tracking expenses, savings, money inflow and outflow, spending history, and visual monthly budgeting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

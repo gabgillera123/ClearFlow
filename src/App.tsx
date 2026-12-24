@@ -1,0 +1,443 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Cloud,
+  LayoutDashboard,
+  ListOrdered,
+  LogOut,
+  PieChart as PieChartIcon,
+  PiggyBank,
+  Plus,
+} from 'lucide-react';
+import { BudgetsView } from './components/BudgetsView';
+import { DashboardView } from './components/DashboardView';
+import { HistoryView } from './components/HistoryView';
+import { SavingsView } from './components/SavingsView';
+import { TransactionModal } from './components/TransactionModal';
+import { useFinanceStore } from './hooks/useFinanceStore';
+import { ActiveTab, CURRENCIES, CurrencyCode, TransactionType } from './types/finance';
+import {
+  computeBudgetProgress,
+  computeCategoryBreakdown,
+  computeMonthlyCashflowTrend,
+  computeMonthlySummary,
+  filterTransactions,
+  formatMonthLabel,
+  shiftMonthKey,
+} from './utils/finance';
+import { getCurrentMonthKey } from './utils/seedData';
+
+const NAV_ITEMS: readonly {
+  id: ActiveTab;
+  label: string;
+  pageTitle: string;
+  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+}[] = [
+  { id: 'dashboard', label: 'Dashboard', pageTitle: 'Financial Dashboard', icon: LayoutDashboard },
+  { id: 'history', label: 'History', pageTitle: 'Spending & Cashflow History', icon: ListOrdered },
+  { id: 'budgets', label: 'Budgets', pageTitle: 'Monthly Budgeting', icon: PieChartIcon },
+  { id: 'savings', label: 'Savings', pageTitle: 'Savings Tracker', icon: PiggyBank },
+];
+
+function ClearFlowLogo() {
+  return (
+    <span className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0">
+      <svg
+        width="28"
+        height="28"
+        viewBox="0 0 28 28"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+        className="shrink-0"
+      >
+        <rect width="28" height="28" rx="8" fill="#0F5CA8" />
+        <path
+          d="M7 17.5C9.5 17.5 10.5 11.5 14 11.5C17.5 11.5 18 16 21 10.5"
+          stroke="#FFFFFF"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+        />
+        <circle cx="21" cy="10.5" r="2.4" fill="#34D399" />
+      </svg>
+      <span className="font-bold text-lg tracking-tight text-[#0B253A]" style={{ fontFamily: 'var(--font-display)' }}>
+        ClearFlow
+      </span>
+    </span>
+  );
+}
+
+export default function App() {
+  const store = useFinanceStore();
+  const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthKey());
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalInitialType, setModalInitialType] = useState<TransactionType>('outflow');
+
+  const openAddModal = (type: TransactionType = 'outflow') => {
+    setModalInitialType(type);
+    setModalOpen(true);
+  };
+
+  const handleShiftMonth = (delta: number) => {
+    setSelectedMonth((prev) => shiftMonthKey(prev, delta));
+  };
+
+  const summary = useMemo(
+    () => computeMonthlySummary(store.transactions, store.budgets, selectedMonth),
+    [store.transactions, store.budgets, selectedMonth],
+  );
+
+  const trendData = useMemo(
+    () => computeMonthlyCashflowTrend(store.transactions, selectedMonth, 6),
+    [store.transactions, selectedMonth],
+  );
+
+  const categoryBreakdown = useMemo(
+    () => computeCategoryBreakdown(store.transactions, store.budgets, selectedMonth),
+    [store.transactions, store.budgets, selectedMonth],
+  );
+
+  const budgetProgress = useMemo(
+    () => computeBudgetProgress(store.transactions, store.budgets, selectedMonth),
+    [store.transactions, store.budgets, selectedMonth],
+  );
+
+  const monthTransactions = useMemo(
+    () =>
+      filterTransactions(store.transactions, {
+        search: '',
+        type: 'all',
+        category: 'all',
+        monthKey: selectedMonth,
+      }),
+    [store.transactions, selectedMonth],
+  );
+
+  const activeNavMeta = NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
+  const isEmptyWorkspace =
+    store.transactions.length === 0 &&
+    store.budgets.length === 0 &&
+    store.savingsGoals.length === 0;
+
+  return (
+    <div className="min-h-screen bg-[#F6F9FC] text-[#0B253A] flex flex-col lg:flex-row">
+      {/* Keyboard Accessibility Skip Link */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[#0F5CA8] focus:text-white focus:text-sm focus:font-semibold"
+      >
+        Skip to main content
+      </a>
+
+      {/* Live region for screen-reader status announcements */}
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {store.announcement}
+      </div>
+
+      {/* Desktop Sidebar Navigation */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-[#DDE8F0] z-30">
+        <div className="h-16 px-6 flex items-center border-b border-[#EEF5FA]">
+          <ClearFlowLogo />
+        </div>
+
+        <nav aria-label="Primary navigation" className="flex-1 px-4 py-5 space-y-1.5">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl flex items-center gap-3 text-sm font-semibold transition-colors whitespace-nowrap ${
+                  active
+                    ? 'bg-[#E9F3FC] text-[#0F5CA8]'
+                    : 'text-[#3B556B] hover:bg-[#F6F9FC] hover:text-[#0B253A]'
+                }`}
+              >
+                <Icon className="w-[18px] h-[18px] shrink-0" aria-hidden={true} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Currency & Cloud Sync Footer */}
+        <div className="p-4 border-t border-[#EEF5FA] space-y-3">
+          <div>
+            <label htmlFor="desktop-currency" className="block text-xs font-medium text-[#5C768C] mb-1">
+              Display currency
+            </label>
+            <select
+              id="desktop-currency"
+              value={store.preferences.currency}
+              onChange={(e) => void store.updatePreferences({ currency: e.target.value as CurrencyCode })}
+              className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-[#DDE8F0] bg-[#F6F9FC] text-xs font-semibold text-[#0B253A]"
+            >
+              {CURRENCIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {store.isCloudMode && store.user ? (
+            <div className="pt-2 border-t border-[#EEF5FA] space-y-2">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-[#0B253A] truncate">
+                  {store.user.displayName || 'Signed in'}
+                </p>
+                <p className="text-[11px] text-[#0F8A5F] truncate">Cloud sync active</p>
+              </div>
+              <button
+                type="button"
+                disabled={store.authBusy}
+                onClick={() => void store.signOutUser()}
+                className="w-full min-h-[40px] px-3 py-2 rounded-xl border border-[#DDE8F0] text-xs font-semibold text-[#3B556B] hover:bg-[#F6F9FC] inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+              >
+                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={store.authBusy}
+              onClick={() => void store.signInWithGoogle()}
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBDCE8] bg-[#F6F9FC] text-xs font-semibold text-[#0F5CA8] hover:bg-[#E9F3FC] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
+            >
+              <Cloud className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{store.authBusy ? 'Signing in...' : 'Sign in to Sync'}</span>
+            </button>
+          )}
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 lg:pl-64 flex flex-col min-h-screen">
+        {/* Compact Sticky Mobile Top Bar (52px height) */}
+        <header className="lg:hidden sticky top-0 z-30 h-[52px] bg-white/95 backdrop-blur-md border-b border-[#DDE8F0] px-4 flex items-center justify-between gap-3">
+          <ClearFlowLogo />
+          <div className="flex items-center gap-2 shrink-0">
+            {store.isCloudMode ? (
+              <button
+                type="button"
+                onClick={() => void store.signOutUser()}
+                aria-label="Sign out of cloud sync"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#3B556B] hover:bg-[#EEF5FA]"
+              >
+                <LogOut className="w-4 h-4" aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void store.signInWithGoogle()}
+                aria-label="Sign in with Google to sync"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#0F5CA8] hover:bg-[#E9F3FC]"
+              >
+                <Cloud className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => openAddModal('outflow')}
+              className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#0F5CA8] text-white text-xs font-semibold hover:bg-[#0B4B8A] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>Add</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Desktop Clean Top Bar */}
+        <header className="hidden lg:flex h-16 bg-white border-b border-[#DDE8F0] px-8 items-center justify-between gap-8 sticky top-0 z-20">
+          <h1 className="text-xl font-bold text-[#0B253A] tracking-tight whitespace-nowrap shrink-0">
+            {activeNavMeta.pageTitle}
+          </h1>
+          <button
+            type="button"
+            onClick={() => openAddModal('outflow')}
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0F5CA8] text-white text-sm font-semibold hover:bg-[#0B4B8A] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>Add Transaction</span>
+          </button>
+        </header>
+
+        {/* Main Viewport */}
+        <main
+          id="main-content"
+          className="flex-1 w-full max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24 lg:pb-10"
+        >
+          {/* Mobile Screen Title */}
+          <div className="lg:hidden mb-4 flex items-center justify-between gap-3">
+            <h1 className="text-xl font-bold text-[#0B253A] tracking-tight">
+              {activeNavMeta.pageTitle}
+            </h1>
+            <select
+              aria-label="Display currency"
+              value={store.preferences.currency}
+              onChange={(e) => void store.updatePreferences({ currency: e.target.value as CurrencyCode })}
+              className="min-h-[40px] px-2.5 py-1 rounded-xl border border-[#DDE8F0] bg-white text-xs font-semibold text-[#0B253A]"
+            >
+              {CURRENCIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {store.errorMessage && (
+            <div
+              role="alert"
+              className="mb-5 p-4 rounded-xl bg-[#FEF2F2] border border-[#FECDD3] text-sm text-[#9F1239]"
+            >
+              {store.errorMessage}
+            </div>
+          )}
+
+          {store.loading ? (
+            <div aria-label="Loading financial workspace" className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                {[1, 2, 3, 4].map((n) => (
+                  <div
+                    key={n}
+                    className="h-32 rounded-2xl bg-white border border-[#DDE8F0] animate-pulse"
+                  />
+                ))}
+              </div>
+              <div className="h-72 rounded-2xl bg-white border border-[#DDE8F0] animate-pulse" />
+            </div>
+          ) : (
+            <>
+              {activeTab !== 'dashboard' && (
+                <div className="mb-5 flex items-center justify-between bg-white border border-[#DDE8F0] rounded-2xl px-4 py-3">
+                  <span className="text-xs font-medium text-[#5C768C]">Reporting month</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleShiftMonth(-1)}
+                      aria-label="Previous month"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-[#DDE8F0] text-[#0B253A] hover:bg-[#EEF5FA] transition-colors"
+                    >
+                      <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                    <span className="text-sm font-bold text-[#0B253A] min-w-[126px] text-center">
+                      {formatMonthLabel(selectedMonth, 'long')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleShiftMonth(1)}
+                      aria-label="Next month"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-[#DDE8F0] text-[#0B253A] hover:bg-[#EEF5FA] transition-colors"
+                    >
+                      <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'dashboard' && (
+                <DashboardView
+                  selectedMonth={selectedMonth}
+                  currency={store.preferences.currency}
+                  summary={summary}
+                  trendData={trendData}
+                  categoryBreakdown={categoryBreakdown}
+                  recentTransactions={monthTransactions}
+                  savingsGoals={store.savingsGoals}
+                  monthlySavingsTarget={store.preferences.monthlySavingsTarget}
+                  isCloudMode={store.isCloudMode}
+                  isEmptyWorkspace={isEmptyWorkspace}
+                  onShiftMonth={handleShiftMonth}
+                  onOpenAddModal={openAddModal}
+                  onNavigateTab={setActiveTab}
+                  onLoadStarterData={() => void store.loadStarterDataToCloud()}
+                />
+              )}
+
+              {activeTab === 'history' && (
+                <HistoryView
+                  transactions={store.transactions}
+                  selectedMonth={selectedMonth}
+                  currency={store.preferences.currency}
+                  onDeleteTransaction={store.deleteTransaction}
+                  onOpenAddModal={openAddModal}
+                />
+              )}
+
+              {activeTab === 'budgets' && (
+                <BudgetsView
+                  selectedMonth={selectedMonth}
+                  currency={store.preferences.currency}
+                  summary={summary}
+                  budgetProgress={budgetProgress}
+                  budgets={store.budgets}
+                  onUpsertBudget={store.upsertBudget}
+                  onDeleteBudget={store.deleteBudget}
+                />
+              )}
+
+              {activeTab === 'savings' && (
+                <SavingsView
+                  selectedMonth={selectedMonth}
+                  currency={store.preferences.currency}
+                  goals={store.savingsGoals}
+                  trendData={trendData}
+                  monthlySavingsTarget={store.preferences.monthlySavingsTarget}
+                  onAddGoal={store.addSavingsGoal}
+                  onContributeGoal={store.contributeToSavingsGoal}
+                  onDeleteGoal={store.deleteSavingsGoal}
+                  onUpdateMonthlyTarget={(val) =>
+                    store.updatePreferences({ monthlySavingsTarget: val })
+                  }
+                />
+              )}
+            </>
+          )}
+        </main>
+      </div>
+
+      {/* Mobile Fixed Bottom Navigation Bar (60px height; total sticky 112px < 15% of 844px) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-[60px] pb-safe bg-white/95 backdrop-blur-md border-t border-[#DDE8F0] grid grid-cols-4 items-center"
+      >
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveTab(item.id)}
+              aria-current={active ? 'page' : undefined}
+              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                active ? 'text-[#0F5CA8] font-semibold' : 'text-[#5C768C] font-medium'
+              }`}
+            >
+              <Icon className="w-5 h-5" aria-hidden={true} />
+              <span className="text-[11px] leading-tight whitespace-nowrap">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Add Transaction Modal / Mobile Bottom Sheet */}
+      <TransactionModal
+        isOpen={modalOpen}
+        initialType={modalInitialType}
+        defaultMonthKey={selectedMonth}
+        currency={store.preferences.currency}
+        savingsGoals={store.savingsGoals}
+        onClose={() => setModalOpen(false)}
+        onSubmit={store.addTransaction}
+      />
+    </div>
+  );
+}
