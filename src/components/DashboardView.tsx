@@ -7,6 +7,7 @@ import {
   ChevronRight,
   PiggyBank,
   Plus,
+  Upload,
 } from 'lucide-react';
 import {
   Bar,
@@ -51,6 +52,7 @@ interface DashboardViewProps {
   hasLocalDataToSync?: boolean;
   onShiftMonth: (delta: number) => void;
   onOpenAddModal: (type: TransactionType) => void;
+  onOpenImport?: () => void;
   onNavigateTab: (tab: ActiveTab) => void;
   onLoadStarterData?: () => void;
   onSyncLocalData?: () => void;
@@ -82,6 +84,7 @@ export function DashboardView({
   hasLocalDataToSync,
   onShiftMonth,
   onOpenAddModal,
+  onOpenImport,
   onNavigateTab,
   onLoadStarterData,
   onSyncLocalData,
@@ -124,31 +127,41 @@ export function DashboardView({
         </div>
 
         {/* High-accessibility direct shortcuts */}
-        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => onOpenAddModal('outflow')}
-            className="min-h-[44px] px-2 sm:px-3.5 py-2 rounded-xl bg-[#0F5CA8] text-white text-[11px] sm:text-sm font-semibold hover:bg-[#0B4B8A] transition-colors inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap"
+            className="min-h-[44px] px-3 sm:px-3.5 py-2 rounded-xl bg-[#0F5CA8] text-white text-xs sm:text-sm font-semibold hover:bg-[#0B4B8A] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
           >
-            <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+            <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Log Expense</span>
           </button>
           <button
             type="button"
             onClick={() => onOpenAddModal('inflow')}
-            className="min-h-[44px] px-2 sm:px-3.5 py-2 rounded-xl bg-[#E9F3FC] text-[#0F5CA8] text-[11px] sm:text-sm font-semibold hover:bg-[#D7E9FA] transition-colors inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap"
+            className="min-h-[44px] px-3 sm:px-3.5 py-2 rounded-xl bg-[#E9F3FC] text-[#0F5CA8] text-xs sm:text-sm font-semibold hover:bg-[#D7E9FA] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
           >
-            <ArrowDownLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+            <ArrowDownLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Log Income</span>
           </button>
           <button
             type="button"
             onClick={() => onOpenAddModal('savings')}
-            className="min-h-[44px] px-2 sm:px-3.5 py-2 rounded-xl bg-[#E6F6F0] text-[#0B6E4B] text-[11px] sm:text-sm font-semibold hover:bg-[#D2EFE4] transition-colors inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap"
+            className="min-h-[44px] px-3 sm:px-3.5 py-2 rounded-xl bg-[#E6F6F0] text-[#0B6E4B] text-xs sm:text-sm font-semibold hover:bg-[#D2EFE4] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
           >
-            <PiggyBank className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+            <PiggyBank className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Add Savings</span>
           </button>
+          {onOpenImport && (
+            <button
+              type="button"
+              onClick={onOpenImport}
+              className="min-h-[44px] px-3 sm:px-3.5 py-2 rounded-xl border border-[#CBDCE8] bg-white text-[#0B253A] text-xs sm:text-sm font-semibold hover:bg-[#EEF5FA] hover:border-[#0F5CA8] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <Upload className="w-4 h-4 text-[#0F5CA8] shrink-0" aria-hidden="true" />
+              <span>Import Sheet</span>
+            </button>
+          )}
         </div>
       </section>
 
@@ -172,6 +185,16 @@ export function DashboardView({
               <Plus className="w-4 h-4" aria-hidden="true" />
               Log First Transaction
             </button>
+            {onOpenImport && (
+              <button
+                type="button"
+                onClick={onOpenImport}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl border border-[#CBDCE8] bg-white text-[#0B253A] text-sm font-semibold hover:bg-[#EEF5FA] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+              >
+                <Upload className="w-4 h-4 text-[#0F5CA8]" aria-hidden="true" />
+                Import Excel / CSV
+              </button>
+            )}
             {isCloudMode && hasLocalDataToSync && onSyncLocalData && (
               <button
                 type="button"

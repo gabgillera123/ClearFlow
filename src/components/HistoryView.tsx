@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Search, Trash2 } from 'lucide-react';
+import { Plus, Search, Trash2, Upload } from 'lucide-react';
 import {
   CurrencyCode,
   Transaction,
@@ -21,6 +21,7 @@ interface HistoryViewProps {
   currency: CurrencyCode;
   onDeleteTransaction: (tx: Transaction) => Promise<void>;
   onOpenAddModal: (type: TransactionType) => void;
+  onOpenImport?: () => void;
 }
 
 const TYPE_FILTERS: readonly { id: 'all' | TransactionType; label: string }[] = [
@@ -37,6 +38,7 @@ export function HistoryView({
   currency,
   onDeleteTransaction,
   onOpenAddModal,
+  onOpenImport,
 }: HistoryViewProps) {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | TransactionType>('all');
@@ -114,28 +116,40 @@ export function HistoryView({
             </select>
           </div>
 
-          {/* Month vs All Scope Toggle */}
-          <div className="flex items-center p-1 bg-[#EEF5FA] rounded-xl shrink-0">
-            <button
-              type="button"
-              onClick={() => setScope('month')}
-              aria-pressed={scope === 'month'}
-              className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                scope === 'month' ? 'bg-white text-[#0B253A] shadow-sm' : 'text-[#3B556B]'
-              }`}
-            >
-              {formatMonthLabel(selectedMonth, 'short')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setScope('all')}
-              aria-pressed={scope === 'all'}
-              className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                scope === 'all' ? 'bg-white text-[#0B253A] shadow-sm' : 'text-[#3B556B]'
-              }`}
-            >
-              All Months
-            </button>
+          {/* Month vs All Scope Toggle + Import Sheet */}
+          <div className="flex items-center justify-between sm:justify-start gap-2 shrink-0">
+            <div className="flex items-center p-1 bg-[#EEF5FA] rounded-xl shrink-0">
+              <button
+                type="button"
+                onClick={() => setScope('month')}
+                aria-pressed={scope === 'month'}
+                className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                  scope === 'month' ? 'bg-white text-[#0B253A] shadow-sm' : 'text-[#3B556B]'
+                }`}
+              >
+                {formatMonthLabel(selectedMonth, 'short')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setScope('all')}
+                aria-pressed={scope === 'all'}
+                className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                  scope === 'all' ? 'bg-white text-[#0B253A] shadow-sm' : 'text-[#3B556B]'
+                }`}
+              >
+                All Months
+              </button>
+            </div>
+            {onOpenImport && (
+              <button
+                type="button"
+                onClick={onOpenImport}
+                className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBDCE8] bg-white text-[#0B253A] text-xs font-semibold hover:bg-[#EEF5FA] hover:border-[#0F5CA8] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <Upload className="w-3.5 h-3.5 text-[#0F5CA8]" aria-hidden="true" />
+                <span>Import Sheet</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -202,6 +216,16 @@ export function HistoryView({
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 Add Transaction
               </button>
+              {onOpenImport && (
+                <button
+                  type="button"
+                  onClick={onOpenImport}
+                  className="min-h-[44px] px-4 py-2 rounded-xl border border-[#CBDCE8] bg-white text-[#0B253A] text-xs font-semibold hover:bg-[#EEF5FA] inline-flex items-center gap-1.5"
+                >
+                  <Upload className="w-3.5 h-3.5 text-[#0F5CA8]" aria-hidden="true" />
+                  Import Sheet
+                </button>
+              )}
             </div>
           </div>
         ) : (

@@ -864,6 +864,169 @@ export function useFinanceStore() {
     [activeCategories, isCloudMode, user, announce, reportFirestoreError],
   );
 
+  const importTransactionsBatch = useCallback(
+    async ({
+      rows,
+      addNewCategories,
+    }: {
+      rows: TransactionInput[];
+      addNewCategories: boolean;
+    }): Promise<{
+      ok: boolean;
+      importedCount: number;
+      newCategoriesAdded: number;
+      latestMonthKey?: string;
+      error?: string;
+    }> => {
+      const validated: Array<{
+        type: TransactionType;
+        title: string;
+        amount: number;
+        category: string;
+        date: string;
+        monthKey: string;
+        note?: string;
+      }> = [];
+
+      for (const row of rows) {
+        const check = validateTransactionInput(row);
+        if (check.valid && check.sanitized) {
+          validated.push({
+            type: check.sanitized.type,
+            title: check.sanitized.title,
+            amount: check.sanitized.amount,
+            category: check.sanitized.category,
+            date: check.sanitized.date,
+            monthKey: check.sanitized.monthKey,
+            note: check.sanitized.note,
+          });
+        }
+      }
+
+      if (validated.length === 0) {
+        return {
+          ok: false,
+          importedCount: 0,
+          newCategoriesAdded: 0,
+          error: 'No valid transactions were found to import.',
+        };
+      }
+
+      let updatedCatalog = activeCategories;
+      let newCategoriesAdded = 0;
+
+      if (addNewCategories) {
+        for (const item of validated) {
+          const existing = updatedCatalog[item.type].some(
+            (c) => c.toLowerCase() === item.category.toLowerCase(),
+          );
+          if (!existing) {
+            const added = addCategoryToCatalog(updatedCatalog, item.type, item.category);
+            if (added.ok) {
+              updatedCatalog = added.catalog;
+              newCategoriesAdded += 1;
+            }
+          }
+        }
+      }
+
+      const latestMonthKey = validated.reduce(
+        (max, item) => (item.monthKey > max ? item.monthKey : max),
+        validated[0].monthKey,
+      );
+
+      const nowIso = new Date().toISOString();
+      const ownerId = isCloudMode && user ? user.uid : 'local-user';
+      const createdTransactions: Transaction[] = validated.map((item) => ({
+        id: generateSafeId('tx'),
+        userId: ownerId,
+        type: item.type,
+        title: item.title,
+        amount: item.amount,
+        category: item.category,
+        date: item.date,
+        monthKey: item.monthKey,
+        ...(item.note ? { note: item.note } : {}),
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      }));
+
+      if (!isCloudMode || !user) {
+        setLocalData((prev) => ({
+          ...prev,
+          transactions: [...createdTransactions, ...prev.transactions],
+          preferences:
+            newCategoriesAdded > 0
+              ? { ...prev.preferences, categories: updatedCatalog }
+              : prev.preferences,
+        }));
+        announce(`Imported ${createdTransactions.length} transactions from spreadsheet.`);
+        return {
+          ok: true,
+          importedCount: createdTransactions.length,
+          newCategoriesAdded,
+          latestMonthKey,
+        };
+      }
+
+      const uid = user.uid;
+      const path = `users/${uid}/transactions`;
+      const CHUNK_SIZE = 400;
+
+      try {
+        for (let i = 0; i < createdTransactions.length; i += CHUNK_SIZE) {
+          const chunk = createdTransactions.slice(i, i + CHUNK_SIZE);
+          const batch = writeBatch(db);
+
+          if (i === 0 && newCategoriesAdded > 0) {
+            batch.update(doc(db, 'users', uid), {
+              categories: updatedCatalog,
+              updatedAt: serverTimestamp(),
+            });
+          }
+
+          for (const tx of chunk) {
+            batch.set(doc(db, 'users', uid, 'transactions', tx.id), {
+              userId: uid,
+              type: tx.type,
+              title: tx.title,
+              amount: tx.amount,
+              category: tx.category,
+              date: tx.date,
+              monthKey: tx.monthKey,
+              ...(tx.note ? { note: tx.note } : {}),
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+
+          await batch.commit();
+        }
+
+        if (newCategoriesAdded > 0) {
+          setCloudPreferences((prev) => ({ ...prev, categories: updatedCatalog }));
+        }
+
+        announce(`Imported ${createdTransactions.length} transactions to your cloud account.`);
+        return {
+          ok: true,
+          importedCount: createdTransactions.length,
+          newCategoriesAdded,
+          latestMonthKey,
+        };
+      } catch (err) {
+        reportFirestoreError(err, OperationType.WRITE, path);
+        return {
+          ok: false,
+          importedCount: 0,
+          newCategoriesAdded: 0,
+          error: 'Could not import transactions to cloud. Please try again.',
+        };
+      }
+    },
+    [activeCategories, isCloudMode, user, announce, reportFirestoreError],
+  );
+
   // Explicit user-triggered starter data seed for empty cloud accounts (<= 10 docs)
   const loadStarterDataToCloud = useCallback(async () => {
     if (!isCloudMode || !user) return;
@@ -1017,6 +1180,7 @@ export function useFinanceStore() {
     updatePreferences,
     addCategory,
     removeCategory,
+    importTransactionsBatch,
     loadStarterDataToCloud,
     syncLocalDataToCloud,
   };

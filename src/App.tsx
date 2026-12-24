@@ -9,11 +9,13 @@ import {
   PiggyBank,
   Plus,
   RefreshCw,
+  Upload,
   X,
 } from 'lucide-react';
 import { BudgetsView } from './components/BudgetsView';
 import { DashboardView } from './components/DashboardView';
 import { HistoryView } from './components/HistoryView';
+import { ImportSheetModal } from './components/ImportSheetModal';
 import { SavingsView } from './components/SavingsView';
 import { TransactionModal } from './components/TransactionModal';
 import { useFinanceStore } from './hooks/useFinanceStore';
@@ -142,6 +144,7 @@ export default function App() {
   const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthKey());
   const [modalOpen, setModalOpen] = useState(false);
   const [modalInitialType, setModalInitialType] = useState<TransactionType>('outflow');
+  const [importOpen, setImportOpen] = useState(false);
   const [mobileAccountOpen, setMobileAccountOpen] = useState(false);
 
   const openAddModal = (type: TransactionType = 'outflow') => {
@@ -385,14 +388,24 @@ export default function App() {
           <h1 className="text-xl font-bold text-[#0B253A] tracking-tight whitespace-nowrap shrink-0">
             {activeNavMeta.pageTitle}
           </h1>
-          <button
-            type="button"
-            onClick={() => openAddModal('outflow')}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0F5CA8] text-white text-sm font-semibold hover:bg-[#0B4B8A] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Add Transaction</span>
-          </button>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="min-h-[44px] px-4 py-2 rounded-xl border border-[#CBDCE8] bg-white text-[#0B253A] text-sm font-semibold hover:bg-[#EEF5FA] hover:border-[#0F5CA8] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+            >
+              <Upload className="w-4 h-4 text-[#0F5CA8]" aria-hidden="true" />
+              <span>Import Sheet</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openAddModal('outflow')}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0F5CA8] text-white text-sm font-semibold hover:bg-[#0B4B8A] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>Add Transaction</span>
+            </button>
+          </div>
         </header>
 
         {/* Main Viewport */}
@@ -510,6 +523,7 @@ export default function App() {
                   hasLocalDataToSync={store.hasLocalDataToSync}
                   onShiftMonth={handleShiftMonth}
                   onOpenAddModal={openAddModal}
+                  onOpenImport={() => setImportOpen(true)}
                   onNavigateTab={setActiveTab}
                   onLoadStarterData={() => void store.loadStarterDataToCloud()}
                   onSyncLocalData={() => void store.syncLocalDataToCloud()}
@@ -524,6 +538,7 @@ export default function App() {
                   currency={store.preferences.currency}
                   onDeleteTransaction={store.deleteTransaction}
                   onOpenAddModal={openAddModal}
+                  onOpenImport={() => setImportOpen(true)}
                 />
               )}
 
@@ -599,6 +614,17 @@ export default function App() {
         onRemoveCategory={store.removeCategory}
         onClose={() => setModalOpen(false)}
         onSubmit={store.addTransaction}
+      />
+
+      {/* Import Excel / CSV Sheet Modal */}
+      <ImportSheetModal
+        isOpen={importOpen}
+        currency={store.preferences.currency}
+        existingTransactions={store.transactions}
+        categoryCatalog={store.categories}
+        onClose={() => setImportOpen(false)}
+        onImport={store.importTransactionsBatch}
+        onJumpToMonth={(monthKey) => setSelectedMonth(monthKey)}
       />
     </div>
   );
