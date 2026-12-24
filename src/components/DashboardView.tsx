@@ -48,10 +48,12 @@ interface DashboardViewProps {
   monthlySavingsTarget: number;
   isCloudMode: boolean;
   isEmptyWorkspace: boolean;
+  hasLocalDataToSync?: boolean;
   onShiftMonth: (delta: number) => void;
   onOpenAddModal: (type: TransactionType) => void;
   onNavigateTab: (tab: ActiveTab) => void;
   onLoadStarterData?: () => void;
+  onSyncLocalData?: () => void;
 }
 
 const CHART_COLORS = [
@@ -77,10 +79,12 @@ export function DashboardView({
   monthlySavingsTarget,
   isCloudMode,
   isEmptyWorkspace,
+  hasLocalDataToSync,
   onShiftMonth,
   onOpenAddModal,
   onNavigateTab,
   onLoadStarterData,
+  onSyncLocalData,
 }: DashboardViewProps) {
   const monthLabel = formatMonthLabel(selectedMonth, 'long');
   const budgetOver = summary.budgetRemaining < 0;
@@ -168,6 +172,15 @@ export function DashboardView({
               <Plus className="w-4 h-4" aria-hidden="true" />
               Log First Transaction
             </button>
+            {isCloudMode && hasLocalDataToSync && onSyncLocalData && (
+              <button
+                type="button"
+                onClick={onSyncLocalData}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#E6F6F0] text-[#0B6E4B] text-sm font-semibold hover:bg-[#D2EFE4] transition-colors whitespace-nowrap"
+              >
+                Sync Local Data to Cloud
+              </button>
+            )}
             {isCloudMode && onLoadStarterData && (
               <button
                 type="button"

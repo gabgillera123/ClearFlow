@@ -2,13 +2,14 @@ import React, { useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
-  Cloud,
   LayoutDashboard,
   ListOrdered,
   LogOut,
   PieChart as PieChartIcon,
   PiggyBank,
   Plus,
+  RefreshCw,
+  X,
 } from 'lucide-react';
 import { BudgetsView } from './components/BudgetsView';
 import { DashboardView } from './components/DashboardView';
@@ -68,12 +69,79 @@ function ClearFlowLogo() {
   );
 }
 
+function GoogleMark({ className = 'w-4 h-4 shrink-0' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.87-3c-1.07.72-2.45 1.15-4.08 1.15-3.14 0-5.8-2.12-6.75-4.97H1.25v3.1A12 12 0 0 0 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.25 14.27a7.2 7.2 0 0 1 0-4.54V6.63H1.25a12 12 0 0 0 0 10.74l4-3.1Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.76c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.25 6.63l4 3.1c.95-2.85 3.61-4.97 6.75-4.97Z"
+      />
+    </svg>
+  );
+}
+
+function UserAvatar({
+  photoURL,
+  displayName,
+  email,
+  size = 'md',
+}: {
+  photoURL?: string | null;
+  displayName?: string | null;
+  email?: string | null;
+  size?: 'sm' | 'md';
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const label = displayName?.trim() || email?.trim() || 'User';
+  const initials = label
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('')
+    .slice(0, 2);
+  const dims = size === 'sm' ? 'w-7 h-7 text-[11px]' : 'w-9 h-9 text-xs';
+
+  if (photoURL && !imgFailed) {
+    return (
+      <img
+        src={photoURL}
+        alt=""
+        referrerPolicy="no-referrer"
+        onError={() => setImgFailed(true)}
+        className={`${dims} rounded-full object-cover border border-[#DDE8F0] shrink-0`}
+      />
+    );
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`${dims} rounded-full bg-[#E9F3FC] text-[#0F5CA8] font-bold inline-flex items-center justify-center shrink-0`}
+    >
+      {initials || 'U'}
+    </span>
+  );
+}
+
 export default function App() {
   const store = useFinanceStore();
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthKey());
   const [modalOpen, setModalOpen] = useState(false);
   const [modalInitialType, setModalInitialType] = useState<TransactionType>('outflow');
+  const [mobileAccountOpen, setMobileAccountOpen] = useState(false);
 
   const openAddModal = (type: TransactionType = 'outflow') => {
     setModalInitialType(type);
@@ -186,18 +254,30 @@ export default function App() {
           </div>
 
           {store.isCloudMode && store.user ? (
-            <div className="pt-2 border-t border-[#EEF5FA] space-y-2">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#0B253A] truncate">
-                  {store.user.displayName || 'Signed in'}
-                </p>
-                <p className="text-[11px] text-[#0F8A5F] truncate">Cloud sync active</p>
+            <div className="pt-2 border-t border-[#EEF5FA] space-y-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <UserAvatar
+                  photoURL={store.user.photoURL}
+                  displayName={store.user.displayName}
+                  email={store.user.email}
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#0B253A] truncate">
+                    {store.user.displayName || 'Google Account'}
+                  </p>
+                  {store.user.email && (
+                    <p className="text-[11px] text-[#5C768C] truncate">{store.user.email}</p>
+                  )}
+                  <p className="text-[11px] font-medium text-[#0F8A5F] truncate">
+                    Cloud sync active
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 disabled={store.authBusy}
                 onClick={() => void store.signOutUser()}
-                className="w-full min-h-[40px] px-3 py-2 rounded-xl border border-[#DDE8F0] text-xs font-semibold text-[#3B556B] hover:bg-[#F6F9FC] inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                className="w-full min-h-[40px] px-3 py-2 rounded-xl border border-[#DDE8F0] text-xs font-semibold text-[#3B556B] hover:bg-[#F6F9FC] disabled:opacity-60 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
                 <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
                 Sign out
@@ -208,10 +288,10 @@ export default function App() {
               type="button"
               disabled={store.authBusy}
               onClick={() => void store.signInWithGoogle()}
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBDCE8] bg-[#F6F9FC] text-xs font-semibold text-[#0F5CA8] hover:bg-[#E9F3FC] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBDCE8] bg-white text-xs font-semibold text-[#0B253A] hover:bg-[#F6F9FC] hover:border-[#0F5CA8] disabled:opacity-60 transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
             >
-              <Cloud className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{store.authBusy ? 'Signing in...' : 'Sign in to Sync'}</span>
+              <GoogleMark />
+              <span>{store.authBusy ? 'Signing in...' : 'Sign in with Google'}</span>
             </button>
           )}
         </div>
@@ -220,37 +300,78 @@ export default function App() {
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-64 flex flex-col min-h-screen">
         {/* Compact Sticky Mobile Top Bar (52px height) */}
-        <header className="lg:hidden sticky top-0 z-30 h-[52px] bg-white/95 backdrop-blur-md border-b border-[#DDE8F0] px-4 flex items-center justify-between gap-3">
+        <header className="lg:hidden sticky top-0 z-30 h-[52px] bg-white/95 backdrop-blur-md border-b border-[#DDE8F0] px-4 flex items-center justify-between gap-2 relative">
           <ClearFlowLogo />
           <div className="flex items-center gap-2 shrink-0">
-            {store.isCloudMode ? (
+            {store.isCloudMode && store.user ? (
               <button
                 type="button"
-                onClick={() => void store.signOutUser()}
-                aria-label="Sign out of cloud sync"
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#3B556B] hover:bg-[#EEF5FA]"
+                onClick={() => setMobileAccountOpen((open) => !open)}
+                aria-expanded={mobileAccountOpen}
+                aria-label="Google account and cloud sync"
+                className="min-h-[40px] px-2 rounded-xl border border-[#DDE8F0] bg-white hover:bg-[#F6F9FC] inline-flex items-center gap-1.5 shrink-0"
               >
-                <LogOut className="w-4 h-4" aria-hidden="true" />
+                <UserAvatar
+                  photoURL={store.user.photoURL}
+                  displayName={store.user.displayName}
+                  email={store.user.email}
+                  size="sm"
+                />
               </button>
             ) : (
               <button
                 type="button"
+                disabled={store.authBusy}
                 onClick={() => void store.signInWithGoogle()}
-                aria-label="Sign in with Google to sync"
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#0F5CA8] hover:bg-[#E9F3FC]"
+                aria-label="Sign in with Google"
+                className="min-h-[40px] px-2.5 py-1.5 rounded-xl border border-[#CBDCE8] bg-white text-xs font-semibold text-[#0B253A] hover:bg-[#F6F9FC] disabled:opacity-60 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
-                <Cloud className="w-4 h-4" aria-hidden="true" />
+                <GoogleMark className="w-3.5 h-3.5 shrink-0" />
+                <span>{store.authBusy ? 'Signing in...' : 'Sign in'}</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => openAddModal('outflow')}
-              className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#0F5CA8] text-white text-xs font-semibold hover:bg-[#0B4B8A] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#0F5CA8] text-white text-xs font-semibold hover:bg-[#0B4B8A] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               <span>Add</span>
             </button>
           </div>
+
+          {mobileAccountOpen && store.isCloudMode && store.user && (
+            <div className="absolute right-4 top-[56px] w-64 rounded-2xl bg-white border border-[#DDE8F0] shadow-lg p-3.5 space-y-3 z-40">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <UserAvatar
+                  photoURL={store.user.photoURL}
+                  displayName={store.user.displayName}
+                  email={store.user.email}
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#0B253A] truncate">
+                    {store.user.displayName || 'Google Account'}
+                  </p>
+                  {store.user.email && (
+                    <p className="text-[11px] text-[#5C768C] truncate">{store.user.email}</p>
+                  )}
+                  <p className="text-[11px] font-medium text-[#0F8A5F]">Cloud sync active</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={store.authBusy}
+                onClick={() => {
+                  setMobileAccountOpen(false);
+                  void store.signOutUser();
+                }}
+                className="w-full min-h-[40px] px-3 py-2 rounded-xl border border-[#DDE8F0] text-xs font-semibold text-[#3B556B] hover:bg-[#F6F9FC] inline-flex items-center justify-center gap-1.5"
+              >
+                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                Sign out
+              </button>
+            </div>
+          )}
         </header>
 
         {/* Desktop Clean Top Bar */}
@@ -295,9 +416,35 @@ export default function App() {
           {store.errorMessage && (
             <div
               role="alert"
-              className="mb-5 p-4 rounded-xl bg-[#FEF2F2] border border-[#FECDD3] text-sm text-[#9F1239]"
+              className="mb-5 p-4 rounded-xl bg-[#FEF2F2] border border-[#FECDD3] text-sm text-[#9F1239] flex items-start justify-between gap-3"
             >
-              {store.errorMessage}
+              <div className="space-y-1 min-w-0">
+                <p className="font-semibold">{store.errorMessage}</p>
+                {store.errorHint && (
+                  <p className="text-xs text-[#881337] leading-relaxed">{store.errorHint}</p>
+                )}
+                {store.errorRetryable && !store.isCloudMode && (
+                  <div className="pt-1.5">
+                    <button
+                      type="button"
+                      disabled={store.authBusy}
+                      onClick={() => void store.signInWithGoogle()}
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white border border-[#FECDD3] text-xs font-semibold text-[#9F1239] hover:bg-[#FFF5F5] inline-flex items-center gap-1.5"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                      Try again
+                    </button>
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={store.dismissError}
+                aria-label="Dismiss error"
+                className="min-h-[36px] min-w-[36px] rounded-lg inline-flex items-center justify-center text-[#9F1239] hover:bg-[#FFE4E6] shrink-0"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
             </div>
           )}
 
@@ -354,10 +501,12 @@ export default function App() {
                   monthlySavingsTarget={store.preferences.monthlySavingsTarget}
                   isCloudMode={store.isCloudMode}
                   isEmptyWorkspace={isEmptyWorkspace}
+                  hasLocalDataToSync={store.hasLocalDataToSync}
                   onShiftMonth={handleShiftMonth}
                   onOpenAddModal={openAddModal}
                   onNavigateTab={setActiveTab}
                   onLoadStarterData={() => void store.loadStarterDataToCloud()}
+                  onSyncLocalData={() => void store.syncLocalDataToCloud()}
                 />
               )}
 

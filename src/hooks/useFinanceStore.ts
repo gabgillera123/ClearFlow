@@ -1,5 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  browserPopupRedirectResolver,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  User,
+} from 'firebase/auth';
 import {
   collection,
   deleteDoc,
@@ -32,6 +38,7 @@ import {
   validateSavingsGoalInput,
   validateTransactionInput,
 } from '../utils/finance';
+import { resolveGoogleAuthError } from '../utils/authErrors';
 import {
   createSeedDataset,
   getCurrentMonthKey,
@@ -88,7 +95,11 @@ export function useFinanceStore() {
   const [loadingCloud, setLoadingCloud] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorHint, setErrorHint] = useState<string | null>(null);
+  const [errorRetryable, setErrorRetryable] = useState(false);
+  const [fatalFirestoreError, setFatalFirestoreError] = useState<Error | null>(null);
   const [announcement, setAnnouncement] = useState<string>('');
+  const authInFlightRef = useRef(false);
 
   const [localData, setLocalData] = useState<LocalFinanceDataset>(() => loadLocalDataset());
 
@@ -100,12 +111,36 @@ export function useFinanceStore() {
     monthlySavingsTarget: 1500,
   });
 
+  if (fatalFirestoreError) {
+    throw fatalFirestoreError;
+  }
+
   const isCloudMode = Boolean(authReady && user);
 
   const announce = useCallback((msg: string) => {
     setAnnouncement('');
     window.setTimeout(() => setAnnouncement(msg), 20);
   }, []);
+
+  const dismissError = useCallback(() => {
+    setErrorMessage(null);
+    setErrorHint(null);
+    setErrorRetryable(false);
+  }, []);
+
+  const reportFirestoreError = useCallback(
+    (err: unknown, operationType: OperationType, path: string | null) => {
+      try {
+        handleFirestoreError(err, operationType, path);
+      } catch (structuredErr) {
+        setLoadingCloud(false);
+        setFatalFirestoreError(
+          structuredErr instanceof Error ? structuredErr : new Error(String(structuredErr)),
+        );
+      }
+    },
+    [],
+  );
 
   // Persist local mode edits
   useEffect(() => {
@@ -120,30 +155,49 @@ export function useFinanceStore() {
       if (!nextUser) {
         setProfileReady(false);
         setLoadingCloud(false);
+        setCloudTransactions([]);
+        setCloudBudgets([]);
+        setCloudGoals([]);
       }
     });
     return unsub;
   }, []);
 
   // Ensure /users/{uid} profile doc exists before reading/writing subcollections
+  const currentUid = user?.uid ?? null;
   useEffect(() => {
-    const uid = user?.uid;
-    if (!authReady || !uid) return;
+    if (!authReady || !currentUid) return;
 
     let cancelled = false;
     setLoadingCloud(true);
     setErrorMessage(null);
+    setErrorHint(null);
+    setErrorRetryable(false);
 
     async function ensureUserProfile(activeUid: string) {
       const profilePath = `users/${activeUid}`;
       const profileRef = doc(db, 'users', activeUid);
       try {
+        const activeUser = auth.currentUser;
+        if (activeUser && activeUser.uid === activeUid) {
+          await activeUser.getIdToken();
+        }
         const snap = await getDoc(profileRef);
         if (!snap.exists()) {
+          const trimmedName = activeUser?.displayName?.trim() || '';
+          const trimmedEmail = activeUser?.email?.trim() || '';
+          const fallbackName = trimmedEmail.includes('@')
+            ? trimmedEmail.split('@')[0].trim()
+            : 'ClearFlow Member';
+          const safeDisplayName = (trimmedName || fallbackName || 'ClearFlow Member').slice(0, 100);
+          const safeEmail = (
+            trimmedEmail.length >= 3 ? trimmedEmail : 'member@clearflow.local'
+          ).slice(0, 200);
+
           await setDoc(profileRef, {
             uid: activeUid,
-            displayName: (user?.displayName || 'ClearFlow Member').slice(0, 100),
-            email: (user?.email || 'member@clearflow.local').slice(0, 200),
+            displayName: safeDisplayName,
+            email: safeEmail,
             currency: 'USD',
             monthlySavingsTarget: 1500,
             createdAt: serverTimestamp(),
@@ -167,22 +221,20 @@ export function useFinanceStore() {
         }
       } catch (err) {
         if (!cancelled) {
-          setLoadingCloud(false);
-          setErrorMessage('Could not initialize your cloud profile. Using local view until reconnected.');
+          reportFirestoreError(err, OperationType.WRITE, profilePath);
         }
-        handleFirestoreError(err, OperationType.WRITE, profilePath);
       }
     }
 
-    void ensureUserProfile(uid);
+    void ensureUserProfile(currentUid);
     return () => {
       cancelled = true;
     };
-  }, [authReady, user]);
+  }, [authReady, currentUid, reportFirestoreError]);
 
   // Attach bounded, owner-scoped Firestore listeners only when authenticated & profile is ready
   useEffect(() => {
-    const uid = user?.uid;
+    const uid = currentUid;
     if (!authReady || !uid || !profileReady) return;
 
     let txLoaded = false;
@@ -225,7 +277,7 @@ export function useFinanceStore() {
         txLoaded = true;
         markReady();
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, txPath),
+      (err) => reportFirestoreError(err, OperationType.LIST, txPath),
     );
 
     const budgetPath = `users/${uid}/budgets`;
@@ -253,7 +305,7 @@ export function useFinanceStore() {
         budgetLoaded = true;
         markReady();
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, budgetPath),
+      (err) => reportFirestoreError(err, OperationType.LIST, budgetPath),
     );
 
     const goalPath = `users/${uid}/savingsGoals`;
@@ -282,7 +334,7 @@ export function useFinanceStore() {
         goalLoaded = true;
         markReady();
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, goalPath),
+      (err) => reportFirestoreError(err, OperationType.LIST, goalPath),
     );
 
     return () => {
@@ -290,30 +342,51 @@ export function useFinanceStore() {
       unsubBudgets();
       unsubGoals();
     };
-  }, [authReady, user?.uid, profileReady]);
+  }, [authReady, currentUid, profileReady, reportFirestoreError]);
 
   const signInWithGoogle = useCallback(async () => {
+    if (authInFlightRef.current) return;
+    authInFlightRef.current = true;
     setAuthBusy(true);
     setErrorMessage(null);
+    setErrorHint(null);
+    setErrorRetryable(false);
     try {
-      await signInWithPopup(auth, googleProvider);
-      announce('Signed in with Google. Cloud sync is active.');
+      const credential = await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
+      await credential.user.getIdToken();
+      announce(
+        `Signed in with Google${credential.user.displayName ? ` as ${credential.user.displayName}` : ''}. Cloud sync is active.`,
+      );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Sign-in failed.';
-      if (!msg.includes('popup-closed-by-user')) {
-        setErrorMessage('Could not complete Google sign-in. Please try again.');
+      const resolved = resolveGoogleAuthError(err, window.location.hostname);
+      if (!resolved.silent) {
+        console.error('Google Sign-In Error:', resolved.code, err);
+        setErrorMessage(resolved.message);
+        setErrorHint(resolved.hint ?? null);
+        setErrorRetryable(resolved.retryable);
       }
     } finally {
+      authInFlightRef.current = false;
       setAuthBusy(false);
     }
   }, [announce]);
 
   const signOutUser = useCallback(async () => {
+    if (authInFlightRef.current) return;
+    authInFlightRef.current = true;
     setAuthBusy(true);
+    setErrorMessage(null);
+    setErrorHint(null);
+    setErrorRetryable(false);
     try {
       await signOut(auth);
       announce('Signed out. Switched back to local workspace.');
+    } catch (err) {
+      console.error('Sign-Out Error:', err);
+      setErrorMessage('Could not sign out right now. Please try again.');
+      setErrorRetryable(false);
     } finally {
+      authInFlightRef.current = false;
       setAuthBusy(false);
     }
   }, [announce]);
@@ -741,6 +814,75 @@ export function useFinanceStore() {
     }
   }, [isCloudMode, user, announce]);
 
+  // Explicit user-triggered migration of existing local workspace data into an empty cloud account
+  const syncLocalDataToCloud = useCallback(async () => {
+    if (!isCloudMode || !user) return;
+    const uid = user.uid;
+    const path = `users/${uid}/transactions`;
+    try {
+      const batch = writeBatch(db);
+      const safeId = (prefix: string, raw: string) =>
+        /^[a-zA-Z0-9_-]{1,128}$/.test(raw) ? raw : generateSafeId(prefix);
+
+      const txsToSync = localData.transactions.slice(0, 20);
+      for (const tx of txsToSync) {
+        const id = safeId('tx', tx.id);
+        batch.set(doc(db, 'users', uid, 'transactions', id), {
+          userId: uid,
+          type: tx.type,
+          title: tx.title.trim().slice(0, 120) || 'Entry',
+          amount: roundMoney(Math.max(0.01, tx.amount)),
+          category: tx.category,
+          date: tx.date,
+          monthKey: tx.monthKey,
+          ...(tx.note ? { note: tx.note.trim().slice(0, 300) } : {}),
+          ...(tx.savingsGoalId && /^[a-zA-Z0-9_-]{1,128}$/.test(tx.savingsGoalId)
+            ? { savingsGoalId: tx.savingsGoalId }
+            : {}),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      const budgetsToSync = localData.budgets.slice(0, 12);
+      for (const b of budgetsToSync) {
+        const id = safeId('budget', b.id);
+        batch.set(doc(db, 'users', uid, 'budgets', id), {
+          userId: uid,
+          monthKey: b.monthKey,
+          category: b.category,
+          limitAmount: roundMoney(Math.max(0.01, b.limitAmount)),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      const goalsToSync = localData.savingsGoals.slice(0, 8);
+      for (const g of goalsToSync) {
+        const id = safeId('goal', g.id);
+        batch.set(doc(db, 'users', uid, 'savingsGoals', id), {
+          userId: uid,
+          name: g.name.trim().slice(0, 80) || 'Savings Goal',
+          targetAmount: roundMoney(Math.max(0.01, g.targetAmount)),
+          savedAmount: roundMoney(Math.max(0, g.savedAmount)),
+          targetDate: g.targetDate,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      await batch.commit();
+      announce('Synced your local budgets, goals, and recent transactions to your Google account.');
+    } catch (err) {
+      reportFirestoreError(err, OperationType.WRITE, path);
+    }
+  }, [isCloudMode, user, localData, announce, reportFirestoreError]);
+
+  const hasLocalDataToSync =
+    localData.transactions.length > 0 ||
+    localData.budgets.length > 0 ||
+    localData.savingsGoals.length > 0;
+
   return {
     user,
     authReady,
@@ -748,13 +890,17 @@ export function useFinanceStore() {
     loading: isCloudMode && loadingCloud,
     authBusy,
     errorMessage,
+    errorHint,
+    errorRetryable,
     announcement,
+    hasLocalDataToSync,
     transactions: isCloudMode ? cloudTransactions : localData.transactions,
     budgets: isCloudMode ? cloudBudgets : localData.budgets,
     savingsGoals: isCloudMode ? cloudGoals : localData.savingsGoals,
     preferences: isCloudMode ? cloudPreferences : localData.preferences,
     signInWithGoogle,
     signOutUser,
+    dismissError,
     addTransaction,
     deleteTransaction,
     upsertBudget,
@@ -764,5 +910,6 @@ export function useFinanceStore() {
     deleteSavingsGoal,
     updatePreferences,
     loadStarterDataToCloud,
+    syncLocalDataToCloud,
   };
 }
