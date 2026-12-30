@@ -38,6 +38,10 @@
           "type": "object",
           "description": "Custom and active category lists keyed by cashflow type (outflow, inflow, savings; 1 to 30 entries each, max 40 chars per name)."
         },
+        "paymentMethods": {
+          "type": "array",
+          "description": "Custom and active payment method options (1 to 20 entries, max 40 chars per name)."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -84,6 +88,12 @@
           "minLength": 1,
           "maxLength": 40,
           "description": "Default or user-defined cashflow category."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Optional mode of payment used for the transaction (e.g., Cash, Credit Card, Bank Transfer, E-Wallet)."
         },
         "date": {
           "type": "string",

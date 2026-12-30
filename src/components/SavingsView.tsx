@@ -88,7 +88,7 @@ export function SavingsView({
           <p className="text-sm font-medium text-[#3B556B]">Total Saved Across Goals</p>
           <p
             data-testid="savings-total-saved"
-            className="text-2xl font-bold text-[#0F8A5F] font-mono tabular-nums mt-1.5"
+            className="text-2xl font-bold text-[#C23078] font-mono tabular-nums mt-1.5"
           >
             {formatCurrency(totals.totalSaved, currency)}
           </p>
@@ -121,11 +121,11 @@ export function SavingsView({
                 step="50"
                 value={targetInput}
                 onChange={(e) => setTargetInput(e.target.value)}
-                className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl border border-[#CBDCE8] text-sm font-mono tabular-nums text-[#0B253A] focus:border-[#0F8A5F]"
+                className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl border border-[#CBDCE8] text-sm font-mono tabular-nums text-[#0B253A] focus:border-[#C23078]"
               />
               <button
                 type="submit"
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0F8A5F] text-white text-xs font-semibold hover:bg-[#0B6E4B] transition-colors whitespace-nowrap"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#C23078] text-white text-xs font-semibold hover:bg-[#9E225F] transition-colors whitespace-nowrap"
               >
                 Update
               </button>
@@ -152,8 +152,8 @@ export function SavingsView({
               <AreaChart data={[...trendData]} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
                 <defs>
                   <linearGradient id="savingsGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#0F8A5F" stopOpacity={0.28} />
-                    <stop offset="95%" stopColor="#0F8A5F" stopOpacity={0.02} />
+                    <stop offset="5%" stopColor="#C23078" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#C23078" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E6EFF5" vertical={false} />
@@ -182,7 +182,7 @@ export function SavingsView({
                 <Area
                   type="monotone"
                   dataKey="saved"
-                  stroke="#0F8A5F"
+                  stroke="#C23078"
                   strokeWidth={2.5}
                   fill="url(#savingsGradient)"
                 />
@@ -213,10 +213,10 @@ export function SavingsView({
                 }}
                 placeholder="e.g., New Car Fund"
                 aria-invalid={Boolean(formErrors.name)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBDCE8] text-sm text-[#0B253A] focus:border-[#0F8A5F]"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBDCE8] text-sm text-[#0B253A] focus:border-[#C23078]"
               />
               {formErrors.name && (
-                <p role="alert" className="text-xs font-medium text-[#BE123C] mt-1">
+                <p role="alert" className="text-xs font-medium text-[#C81E1E] mt-1">
                   {formErrors.name}
                 </p>
               )}
@@ -239,10 +239,10 @@ export function SavingsView({
                   }}
                   placeholder="2500"
                   aria-invalid={Boolean(formErrors.targetAmount)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBDCE8] text-sm font-mono tabular-nums text-[#0B253A] focus:border-[#0F8A5F]"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBDCE8] text-sm font-mono tabular-nums text-[#0B253A] focus:border-[#C23078]"
                 />
                 {formErrors.targetAmount && (
-                  <p role="alert" className="text-xs font-medium text-[#BE123C] mt-1">
+                  <p role="alert" className="text-xs font-medium text-[#C81E1E] mt-1">
                     {formErrors.targetAmount}
                   </p>
                 )}
@@ -259,7 +259,7 @@ export function SavingsView({
                   min="0"
                   value={savedAmount}
                   onChange={(e) => setSavedAmount(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBDCE8] text-sm font-mono tabular-nums text-[#0B253A] focus:border-[#0F8A5F]"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBDCE8] text-sm font-mono tabular-nums text-[#0B253A] focus:border-[#C23078]"
                 />
               </div>
             </div>
@@ -273,13 +273,13 @@ export function SavingsView({
                 type="date"
                 value={targetDate}
                 onChange={(e) => setTargetDate(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBDCE8] text-sm font-mono tabular-nums text-[#0B253A] focus:border-[#0F8A5F]"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBDCE8] text-sm font-mono tabular-nums text-[#0B253A] focus:border-[#C23078]"
               />
             </div>
 
             <button
               type="submit"
-              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#0F8A5F] text-white text-sm font-semibold hover:bg-[#0B6E4B] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#C23078] text-white text-sm font-semibold hover:bg-[#9E225F] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               Add Savings Goal
@@ -316,7 +316,7 @@ export function SavingsView({
                     type="button"
                     onClick={() => void onDeleteGoal(goal)}
                     aria-label={`Delete ${goal.name}`}
-                    className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl text-[#5C768C] hover:text-[#BE123C] hover:bg-[#FEF2F2] transition-colors shrink-0"
+                    className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl text-[#5C768C] hover:text-[#C81E1E] hover:bg-[#FEF2F2] transition-colors shrink-0"
                   >
                     <Trash2 className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -324,7 +324,7 @@ export function SavingsView({
 
                 <div>
                   <div className="flex items-baseline justify-between gap-2 mb-1.5">
-                    <span className="text-lg font-bold text-[#0F8A5F] font-mono tabular-nums">
+                    <span className="text-lg font-bold text-[#C23078] font-mono tabular-nums">
                       {formatCurrency(goal.savedAmount, currency)}
                     </span>
                     <span className="text-xs font-mono tabular-nums text-[#3B556B] font-semibold">
@@ -340,7 +340,7 @@ export function SavingsView({
                     aria-label={`${goal.name} progress`}
                   >
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#0F5CA8] to-[#0F8A5F]"
+                      className="h-full rounded-full bg-gradient-to-r from-[#0F5CA8] to-[#C23078]"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -358,7 +358,7 @@ export function SavingsView({
                     type="button"
                     onClick={() => void onContributeGoal(goal, 50, selectedMonth)}
                     aria-label={`Add 50 to ${goal.name}`}
-                    className="min-h-[44px] px-3 py-2 rounded-xl bg-[#E6F6F0] text-[#0B6E4B] text-xs font-semibold hover:bg-[#D2EFE4] transition-colors font-mono tabular-nums whitespace-nowrap"
+                    className="min-h-[44px] px-3 py-2 rounded-xl bg-[#FCEAF3] text-[#9E225F] text-xs font-semibold hover:bg-[#F7D7E7] transition-colors font-mono tabular-nums whitespace-nowrap"
                   >
                     +{formatCurrency(50, currency).replace(/\.00$/, '')}
                   </button>
@@ -396,7 +396,7 @@ export function SavingsView({
                       setCustomDeposits((prev) => ({ ...prev, [goal.id]: e.target.value }))
                     }
                     placeholder="Custom amount"
-                    className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl border border-[#CBDCE8] text-xs font-mono tabular-nums text-[#0B253A] focus:border-[#0F8A5F]"
+                    className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl border border-[#CBDCE8] text-xs font-mono tabular-nums text-[#0B253A] focus:border-[#C23078]"
                   />
                   <button
                     type="submit"

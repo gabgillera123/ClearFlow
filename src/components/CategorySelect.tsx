@@ -11,7 +11,7 @@ export interface CategorySelectProps {
   onChange: (category: string) => void;
   onAddCategory: (name: string) => Promise<{ ok: boolean; category?: string; error?: string }>;
   onRemoveCategory: (name: string) => Promise<{ ok: boolean; error?: string }>;
-  accent?: 'blue' | 'green';
+  accent?: 'blue' | 'pink';
 }
 
 const CREATE_PLACEHOLDERS: Record<TransactionType, string> = {
@@ -134,14 +134,14 @@ export function CategorySelect({
     }
   };
 
-  const accentText = accent === 'green' ? 'text-[#0F8A5F]' : 'text-[#0F5CA8]';
+  const accentText = accent === 'pink' ? 'text-[#C23078]' : 'text-[#0F5CA8]';
   const accentSoftBg =
-    accent === 'green'
-      ? 'bg-[#E6F6F0] text-[#0B6E4B] hover:bg-[#D2EFE4]'
+    accent === 'pink'
+      ? 'bg-[#FCEAF3] text-[#9E225F] hover:bg-[#F7D7E7]'
       : 'bg-[#E9F3FC] text-[#0F5CA8] hover:bg-[#D7E9FA]';
   const accentSolidBtn =
-    accent === 'green'
-      ? 'bg-[#0F8A5F] hover:bg-[#0B6E4B] text-white'
+    accent === 'pink'
+      ? 'bg-[#C23078] hover:bg-[#9E225F] text-white'
       : 'bg-[#0F5CA8] hover:bg-[#0B4B8A] text-white';
 
   const canRemoveAny = categories.length > 1;
@@ -215,7 +215,7 @@ export function CategorySelect({
                         ? `Remove "${cat}" from dropdown`
                         : 'Keep at least one category'
                     }
-                    className="min-h-[36px] min-w-[36px] rounded-lg inline-flex items-center justify-center text-[#7D95A8] hover:text-[#BE123C] hover:bg-[#FEF2F2] disabled:opacity-35 disabled:hover:text-[#7D95A8] disabled:hover:bg-transparent transition-colors shrink-0"
+                    className="min-h-[36px] min-w-[36px] rounded-lg inline-flex items-center justify-center text-[#7D95A8] hover:text-[#C81E1E] hover:bg-[#FEF2F2] disabled:opacity-35 disabled:hover:text-[#7D95A8] disabled:hover:bg-transparent transition-colors shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -228,7 +228,7 @@ export function CategorySelect({
           {actionError && (
             <p
               role="alert"
-              className="px-3.5 py-2 text-xs font-medium text-[#BE123C] bg-[#FEF2F2] border-t border-[#FECDD3]"
+              className="px-3.5 py-2 text-xs font-medium text-[#C81E1E] bg-[#FEF2F2] border-t border-[#FECACA]"
             >
               {actionError}
             </p>

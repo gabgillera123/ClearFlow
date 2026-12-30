@@ -17,6 +17,7 @@ import {
 interface HistoryViewProps {
   transactions: readonly Transaction[];
   categories: readonly string[];
+  paymentMethods: readonly string[];
   selectedMonth: string;
   currency: CurrencyCode;
   onDeleteTransaction: (tx: Transaction) => Promise<void>;
@@ -34,6 +35,7 @@ const TYPE_FILTERS: readonly { id: 'all' | TransactionType; label: string }[] = 
 export function HistoryView({
   transactions,
   categories,
+  paymentMethods,
   selectedMonth,
   currency,
   onDeleteTransaction,
@@ -43,6 +45,7 @@ export function HistoryView({
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | TransactionType>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | TransactionCategory>('all');
+  const [paymentFilter, setPaymentFilter] = useState<'all' | string>('all');
   const [scope, setScope] = useState<'month' | 'all'>('month');
 
   const filtered = useMemo(
@@ -51,9 +54,10 @@ export function HistoryView({
         search,
         type: typeFilter,
         category: categoryFilter,
+        paymentMethod: paymentFilter,
         monthKey: scope === 'month' ? selectedMonth : 'all',
       }),
-    [transactions, search, typeFilter, categoryFilter, scope, selectedMonth],
+    [transactions, search, typeFilter, categoryFilter, paymentFilter, scope, selectedMonth],
   );
 
   const totals = useMemo(() => {
@@ -90,30 +94,51 @@ export function HistoryView({
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search merchant, category, or note..."
+              placeholder="Search merchant, category, payment mode, or note..."
               aria-label="Search transactions"
               className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-xl border border-[#CBDCE8] bg-white text-sm text-[#0B253A] placeholder:text-[#7D95A8] focus:border-[#0F5CA8]"
             />
           </div>
 
-          {/* Category Dropdown */}
-          <div className="sm:w-48">
-            <label htmlFor="history-category-filter" className="sr-only">
-              Filter by category
-            </label>
-            <select
-              id="history-category-filter"
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value as 'all' | TransactionCategory)}
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBDCE8] bg-white text-sm text-[#0B253A] focus:border-[#0F5CA8]"
-            >
-              <option value="all">All categories</option>
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
+          {/* Category + Payment Method Dropdowns */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex items-center gap-2.5 shrink-0">
+            <div className="lg:w-44">
+              <label htmlFor="history-category-filter" className="sr-only">
+                Filter by category
+              </label>
+              <select
+                id="history-category-filter"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value as 'all' | TransactionCategory)}
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBDCE8] bg-white text-sm text-[#0B253A] focus:border-[#0F5CA8]"
+              >
+                <option value="all">All categories</option>
+                {categories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="lg:w-44">
+              <label htmlFor="history-payment-filter" className="sr-only">
+                Filter by payment method
+              </label>
+              <select
+                id="history-payment-filter"
+                value={paymentFilter}
+                onChange={(e) => setPaymentFilter(e.target.value)}
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBDCE8] bg-white text-sm text-[#0B253A] focus:border-[#0F5CA8]"
+              >
+                <option value="all">All payment modes</option>
+                {paymentMethods.map((method) => (
+                  <option key={method} value={method}>
+                    {method}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {/* Month vs All Scope Toggle + Import Sheet */}
@@ -181,7 +206,7 @@ export function HistoryView({
             <span aria-hidden="true">·</span>
             <span className="text-[#0B253A]">Out: {formatCurrency(totals.outflow, currency)}</span>
             <span aria-hidden="true">·</span>
-            <span className="text-[#0F8A5F]">Saved: {formatCurrency(totals.savings, currency)}</span>
+            <span className="text-[#C23078]">Saved: {formatCurrency(totals.savings, currency)}</span>
           </div>
         </div>
       </section>
@@ -195,13 +220,14 @@ export function HistoryView({
               Try clearing your filters or record a new transaction.
             </p>
             <div className="flex items-center justify-center gap-2.5 mt-4">
-              {(search || typeFilter !== 'all' || categoryFilter !== 'all') && (
+              {(search || typeFilter !== 'all' || categoryFilter !== 'all' || paymentFilter !== 'all') && (
                 <button
                   type="button"
                   onClick={() => {
                     setSearch('');
                     setTypeFilter('all');
                     setCategoryFilter('all');
+                    setPaymentFilter('all');
                   }}
                   className="min-h-[44px] px-4 py-2 rounded-xl border border-[#CBDCE8] text-xs font-semibold text-[#3B556B] hover:bg-[#EEF5FA]"
                 >
@@ -238,6 +264,7 @@ export function HistoryView({
                     <th className="py-3 px-5">Date</th>
                     <th className="py-3 px-4">Description</th>
                     <th className="py-3 px-4">Category</th>
+                    <th className="py-3 px-4">Payment</th>
                     <th className="py-3 px-4">Type</th>
                     <th className="py-3 px-4 text-right">Amount</th>
                     <th className="py-3 px-5 text-right">Action</th>
@@ -262,13 +289,20 @@ export function HistoryView({
                         <td className="py-3 px-4 text-xs text-[#3B556B] whitespace-nowrap">
                           {tx.category}
                         </td>
+                        <td className="py-3 px-4 text-xs text-[#3B556B] whitespace-nowrap">
+                          {tx.paymentMethod ? (
+                            <span className="font-medium text-[#0B253A]">{tx.paymentMethod}</span>
+                          ) : (
+                            <span className="text-[#94A9BA]">—</span>
+                          )}
+                        </td>
                         <td className="py-3 px-4 text-xs whitespace-nowrap">
                           <span
                             className={
                               isInflow
                                 ? 'text-[#0F5CA8] font-semibold'
                                 : isSavings
-                                  ? 'text-[#0F8A5F] font-semibold'
+                                  ? 'text-[#C23078] font-semibold'
                                   : 'text-[#3B556B] font-medium'
                             }
                           >
@@ -280,7 +314,7 @@ export function HistoryView({
                             isInflow
                               ? 'text-[#0F5CA8]'
                               : isSavings
-                                ? 'text-[#0F8A5F]'
+                                ? 'text-[#C23078]'
                                 : 'text-[#0B253A]'
                           }`}
                         >
@@ -292,7 +326,7 @@ export function HistoryView({
                             type="button"
                             onClick={() => void onDeleteTransaction(tx)}
                             aria-label={`Delete ${tx.title}`}
-                            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[#5C768C] hover:text-[#BE123C] hover:bg-[#FEF2F2] transition-colors"
+                            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[#5C768C] hover:text-[#C81E1E] hover:bg-[#FEF2F2] transition-colors"
                           >
                             <Trash2 className="w-4 h-4" aria-hidden="true" />
                           </button>
@@ -316,6 +350,12 @@ export function HistoryView({
                       <p className="text-sm font-semibold text-[#0B253A] truncate">{tx.title}</p>
                       <p className="text-xs text-[#5C768C] mt-0.5 flex items-center gap-1.5 flex-wrap">
                         <span>{tx.category}</span>
+                        {tx.paymentMethod && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-[#3B556B] font-medium">{tx.paymentMethod}</span>
+                          </>
+                        )}
                         <span aria-hidden="true">·</span>
                         <span className="tabular-nums">{formatShortDate(tx.date)}</span>
                         <span aria-hidden="true">·</span>
@@ -324,7 +364,7 @@ export function HistoryView({
                             isInflow
                               ? 'text-[#0F5CA8] font-medium'
                               : isSavings
-                                ? 'text-[#0F8A5F] font-medium'
+                                ? 'text-[#C23078] font-medium'
                                 : 'text-[#5C768C]'
                           }
                         >
@@ -341,7 +381,7 @@ export function HistoryView({
                           isInflow
                             ? 'text-[#0F5CA8]'
                             : isSavings
-                              ? 'text-[#0F8A5F]'
+                              ? 'text-[#C23078]'
                               : 'text-[#0B253A]'
                         }`}
                       >
@@ -352,7 +392,7 @@ export function HistoryView({
                         type="button"
                         onClick={() => void onDeleteTransaction(tx)}
                         aria-label={`Delete ${tx.title}`}
-                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#5C768C] hover:text-[#BE123C] hover:bg-[#FEF2F2] transition-colors"
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#5C768C] hover:text-[#C81E1E] hover:bg-[#FEF2F2] transition-colors"
                       >
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>

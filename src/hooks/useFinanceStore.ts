@@ -26,6 +26,7 @@ import {
   CategoryCatalog,
   CurrencyCode,
   DEFAULT_CATEGORY_CATALOG,
+  DEFAULT_PAYMENT_METHODS,
   ExpenseCategory,
   MonthlyBudget,
   SavingsGoal,
@@ -35,11 +36,14 @@ import {
 } from '../types/finance';
 import {
   addCategoryToCatalog,
+  addPaymentMethodToList,
   buildSafeBudgetDocId,
   generateSafeId,
   normalizeCategoryCatalog,
   removeCategoryFromCatalog,
+  removePaymentMethodFromList,
   roundMoney,
+  sanitizePaymentMethodList,
   TransactionInput,
   validateBudgetInput,
   validateSavingsGoalInput,
@@ -73,6 +77,7 @@ function loadLocalDataset(): LocalFinanceDataset {
             currency: parsed.preferences?.currency ?? 'USD',
             monthlySavingsTarget: parsed.preferences?.monthlySavingsTarget ?? 1500,
             categories: normalizeCategoryCatalog(parsed.preferences?.categories),
+            paymentMethods: sanitizePaymentMethodList(parsed.preferences?.paymentMethods),
           },
         };
       }
@@ -121,6 +126,7 @@ export function useFinanceStore() {
     currency: 'USD',
     monthlySavingsTarget: 1500,
     categories: DEFAULT_CATEGORY_CATALOG,
+    paymentMethods: [...DEFAULT_PAYMENT_METHODS],
   });
 
   if (fatalFirestoreError) {
@@ -213,6 +219,7 @@ export function useFinanceStore() {
             currency: 'USD',
             monthlySavingsTarget: 1500,
             categories: DEFAULT_CATEGORY_CATALOG,
+            paymentMethods: [...DEFAULT_PAYMENT_METHODS],
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
@@ -221,6 +228,7 @@ export function useFinanceStore() {
               currency: 'USD',
               monthlySavingsTarget: 1500,
               categories: DEFAULT_CATEGORY_CATALOG,
+              paymentMethods: [...DEFAULT_PAYMENT_METHODS],
             });
           }
         } else {
@@ -231,6 +239,7 @@ export function useFinanceStore() {
               monthlySavingsTarget:
                 typeof data.monthlySavingsTarget === 'number' ? data.monthlySavingsTarget : 1500,
               categories: normalizeCategoryCatalog(data.categories as Partial<CategoryCatalog> | undefined),
+              paymentMethods: sanitizePaymentMethodList(data.paymentMethods),
             });
           }
         }
@@ -283,6 +292,7 @@ export function useFinanceStore() {
             title: data.title,
             amount: data.amount,
             category: data.category,
+            ...(data.paymentMethod ? { paymentMethod: data.paymentMethod } : {}),
             date: data.date,
             monthKey: data.monthKey,
             ...(data.note ? { note: data.note } : {}),
@@ -457,6 +467,7 @@ export function useFinanceStore() {
           title: clean.title,
           amount: clean.amount,
           category: clean.category,
+          ...(clean.paymentMethod ? { paymentMethod: clean.paymentMethod } : {}),
           date: clean.date,
           monthKey: clean.monthKey,
           ...(clean.note ? { note: clean.note } : {}),
@@ -864,6 +875,86 @@ export function useFinanceStore() {
     [activeCategories, isCloudMode, user, announce, reportFirestoreError],
   );
 
+  const activePaymentMethods = sanitizePaymentMethodList(
+    isCloudMode ? cloudPreferences.paymentMethods : localData.preferences.paymentMethods,
+  );
+
+  const addPaymentMethod = useCallback(
+    async (
+      name: string,
+    ): Promise<{ ok: boolean; paymentMethod?: string; error?: string }> => {
+      const result = addPaymentMethodToList(activePaymentMethods, name);
+      if (!result.ok || !result.paymentMethod) {
+        return { ok: false, error: result.error };
+      }
+
+      if (!isCloudMode || !user) {
+        setLocalData((prev) => ({
+          ...prev,
+          preferences: {
+            ...prev.preferences,
+            paymentMethods: result.paymentMethods,
+          },
+        }));
+        announce(`Added ${result.paymentMethod} payment method.`);
+        return { ok: true, paymentMethod: result.paymentMethod };
+      }
+
+      const uid = user.uid;
+      const path = `users/${uid}`;
+      try {
+        await updateDoc(doc(db, 'users', uid), {
+          paymentMethods: result.paymentMethods,
+          updatedAt: serverTimestamp(),
+        });
+        setCloudPreferences((prev) => ({ ...prev, paymentMethods: result.paymentMethods }));
+        announce(`Added ${result.paymentMethod} payment method.`);
+        return { ok: true, paymentMethod: result.paymentMethod };
+      } catch (err) {
+        reportFirestoreError(err, OperationType.UPDATE, path);
+        return { ok: false, error: 'Could not save payment method to cloud.' };
+      }
+    },
+    [activePaymentMethods, isCloudMode, user, announce, reportFirestoreError],
+  );
+
+  const removePaymentMethod = useCallback(
+    async (name: string): Promise<{ ok: boolean; error?: string }> => {
+      const result = removePaymentMethodFromList(activePaymentMethods, name);
+      if (!result.ok) {
+        return { ok: false, error: result.error };
+      }
+
+      if (!isCloudMode || !user) {
+        setLocalData((prev) => ({
+          ...prev,
+          preferences: {
+            ...prev.preferences,
+            paymentMethods: result.paymentMethods,
+          },
+        }));
+        announce(`Removed ${name} payment method.`);
+        return { ok: true };
+      }
+
+      const uid = user.uid;
+      const path = `users/${uid}`;
+      try {
+        await updateDoc(doc(db, 'users', uid), {
+          paymentMethods: result.paymentMethods,
+          updatedAt: serverTimestamp(),
+        });
+        setCloudPreferences((prev) => ({ ...prev, paymentMethods: result.paymentMethods }));
+        announce(`Removed ${name} payment method.`);
+        return { ok: true };
+      } catch (err) {
+        reportFirestoreError(err, OperationType.UPDATE, path);
+        return { ok: false, error: 'Could not remove payment method in cloud.' };
+      }
+    },
+    [activePaymentMethods, isCloudMode, user, announce, reportFirestoreError],
+  );
+
   const importTransactionsBatch = useCallback(
     async ({
       rows,
@@ -883,6 +974,7 @@ export function useFinanceStore() {
         title: string;
         amount: number;
         category: string;
+        paymentMethod?: string;
         date: string;
         monthKey: string;
         note?: string;
@@ -896,6 +988,9 @@ export function useFinanceStore() {
             title: check.sanitized.title,
             amount: check.sanitized.amount,
             category: check.sanitized.category,
+            ...(check.sanitized.paymentMethod
+              ? { paymentMethod: check.sanitized.paymentMethod }
+              : {}),
             date: check.sanitized.date,
             monthKey: check.sanitized.monthKey,
             note: check.sanitized.note,
@@ -914,6 +1009,8 @@ export function useFinanceStore() {
 
       let updatedCatalog = activeCategories;
       let newCategoriesAdded = 0;
+      let updatedPaymentMethods = activePaymentMethods;
+      let newPaymentMethodsAdded = 0;
 
       if (addNewCategories) {
         for (const item of validated) {
@@ -925,6 +1022,18 @@ export function useFinanceStore() {
             if (added.ok) {
               updatedCatalog = added.catalog;
               newCategoriesAdded += 1;
+            }
+          }
+          if (item.paymentMethod) {
+            const pmExists = updatedPaymentMethods.some(
+              (m) => m.toLowerCase() === item.paymentMethod!.toLowerCase(),
+            );
+            if (!pmExists) {
+              const addedPm = addPaymentMethodToList(updatedPaymentMethods, item.paymentMethod);
+              if (addedPm.ok) {
+                updatedPaymentMethods = addedPm.paymentMethods;
+                newPaymentMethodsAdded += 1;
+              }
             }
           }
         }
@@ -944,6 +1053,7 @@ export function useFinanceStore() {
         title: item.title,
         amount: item.amount,
         category: item.category,
+        ...(item.paymentMethod ? { paymentMethod: item.paymentMethod } : {}),
         date: item.date,
         monthKey: item.monthKey,
         ...(item.note ? { note: item.note } : {}),
@@ -956,8 +1066,14 @@ export function useFinanceStore() {
           ...prev,
           transactions: [...createdTransactions, ...prev.transactions],
           preferences:
-            newCategoriesAdded > 0
-              ? { ...prev.preferences, categories: updatedCatalog }
+            newCategoriesAdded > 0 || newPaymentMethodsAdded > 0
+              ? {
+                  ...prev.preferences,
+                  ...(newCategoriesAdded > 0 ? { categories: updatedCatalog } : {}),
+                  ...(newPaymentMethodsAdded > 0
+                    ? { paymentMethods: updatedPaymentMethods }
+                    : {}),
+                }
               : prev.preferences,
         }));
         announce(`Imported ${createdTransactions.length} transactions from spreadsheet.`);
@@ -978,9 +1094,10 @@ export function useFinanceStore() {
           const chunk = createdTransactions.slice(i, i + CHUNK_SIZE);
           const batch = writeBatch(db);
 
-          if (i === 0 && newCategoriesAdded > 0) {
+          if (i === 0 && (newCategoriesAdded > 0 || newPaymentMethodsAdded > 0)) {
             batch.update(doc(db, 'users', uid), {
-              categories: updatedCatalog,
+              ...(newCategoriesAdded > 0 ? { categories: updatedCatalog } : {}),
+              ...(newPaymentMethodsAdded > 0 ? { paymentMethods: updatedPaymentMethods } : {}),
               updatedAt: serverTimestamp(),
             });
           }
@@ -992,6 +1109,7 @@ export function useFinanceStore() {
               title: tx.title,
               amount: tx.amount,
               category: tx.category,
+              ...(tx.paymentMethod ? { paymentMethod: tx.paymentMethod } : {}),
               date: tx.date,
               monthKey: tx.monthKey,
               ...(tx.note ? { note: tx.note } : {}),
@@ -1003,8 +1121,12 @@ export function useFinanceStore() {
           await batch.commit();
         }
 
-        if (newCategoriesAdded > 0) {
-          setCloudPreferences((prev) => ({ ...prev, categories: updatedCatalog }));
+        if (newCategoriesAdded > 0 || newPaymentMethodsAdded > 0) {
+          setCloudPreferences((prev) => ({
+            ...prev,
+            ...(newCategoriesAdded > 0 ? { categories: updatedCatalog } : {}),
+            ...(newPaymentMethodsAdded > 0 ? { paymentMethods: updatedPaymentMethods } : {}),
+          }));
         }
 
         announce(`Imported ${createdTransactions.length} transactions to your cloud account.`);
@@ -1024,7 +1146,7 @@ export function useFinanceStore() {
         };
       }
     },
-    [activeCategories, isCloudMode, user, announce, reportFirestoreError],
+    [activeCategories, activePaymentMethods, isCloudMode, user, announce, reportFirestoreError],
   );
 
   // Explicit user-triggered starter data seed for empty cloud accounts (<= 10 docs)
@@ -1047,6 +1169,7 @@ export function useFinanceStore() {
           title: tx.title,
           amount: tx.amount,
           category: tx.category,
+          ...(tx.paymentMethod ? { paymentMethod: tx.paymentMethod } : {}),
           date: tx.date,
           monthKey: tx.monthKey,
           ...(tx.note ? { note: tx.note } : {}),
@@ -1101,6 +1224,7 @@ export function useFinanceStore() {
           title: tx.title.trim().slice(0, 120) || 'Entry',
           amount: roundMoney(Math.max(0.01, tx.amount)),
           category: tx.category,
+          ...(tx.paymentMethod ? { paymentMethod: tx.paymentMethod.trim().slice(0, 40) } : {}),
           date: tx.date,
           monthKey: tx.monthKey,
           ...(tx.note ? { note: tx.note.trim().slice(0, 300) } : {}),
@@ -1167,6 +1291,7 @@ export function useFinanceStore() {
     savingsGoals: isCloudMode ? cloudGoals : localData.savingsGoals,
     preferences: isCloudMode ? cloudPreferences : localData.preferences,
     categories: activeCategories,
+    paymentMethods: activePaymentMethods,
     signInWithGoogle,
     signOutUser,
     dismissError,
@@ -1180,6 +1305,8 @@ export function useFinanceStore() {
     updatePreferences,
     addCategory,
     removeCategory,
+    addPaymentMethod,
+    removePaymentMethod,
     importTransactionsBatch,
     loadStarterDataToCloud,
     syncLocalDataToCloud,

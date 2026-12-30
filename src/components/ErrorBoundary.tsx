@@ -43,7 +43,7 @@ export class ErrorBoundary extends React.Component<
             role="alert"
             className="max-w-md w-full bg-white border border-[#DDE8F0] rounded-2xl p-6 text-center"
           >
-            <div className="w-12 h-12 rounded-xl bg-[#FEF2F2] text-[#BE123C] flex items-center justify-center mx-auto mb-4">
+            <div className="w-12 h-12 rounded-xl bg-[#FEF2F2] text-[#C81E1E] flex items-center justify-center mx-auto mb-4">
               <AlertTriangle className="w-6 h-6" aria-hidden="true" />
             </div>
             <h1 className="text-xl font-bold text-[#0B253A] mb-2">Workspace interrupted</h1>

@@ -130,3 +130,23 @@ test('detects signed single-column amounts, custom categories, and existing dupl
   assert.equal(preview.rows[2].isDuplicate, true);
   assert.equal(preview.rows[2].selected, false);
 });
+
+test('auto-detects Mode of Payment column and populates paymentMethod on imported rows', () => {
+  const buf = buildXlsxBuffer({
+    Expenses: [
+      ['Date', 'Description', 'Category', 'Mode of Payment', 'Amount'],
+      ['2026-12-18', 'Corner Bakery', 'Dining', 'GCash', '15.40'],
+      ['2026-12-19', 'City Train Pass', 'Transport', 'Credit Card', '45.00'],
+    ],
+  });
+
+  const parsed = parseWorkbookBuffer(buf, 'expenses-mop.xlsx');
+  const sheet = parsed.sheets[0];
+  const mapping = autoDetectColumnMapping(sheet.headers, sheet.dataRows);
+  assert.equal(mapping.paymentMethodCol, 3);
+
+  const preview = buildImportPreviewRows(sheet, mapping, [], DEFAULT_CATEGORY_CATALOG, '2026-12-23');
+  assert.equal(preview.rows.length, 2);
+  assert.equal(preview.rows[0].paymentMethod, 'GCash');
+  assert.equal(preview.rows[1].paymentMethod, 'Credit Card');
+});

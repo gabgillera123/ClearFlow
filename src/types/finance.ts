@@ -10,11 +10,21 @@ export type SavingsCategory = string;
 
 export type TransactionCategory = string;
 
+export type PaymentMethod = string;
+
 export interface CategoryCatalog {
   outflow: string[];
   inflow: string[];
   savings: string[];
 }
+
+export const DEFAULT_PAYMENT_METHODS: readonly string[] = [
+  'Cash',
+  'Debit Card',
+  'Credit Card',
+  'Bank Transfer',
+  'E-Wallet',
+] as const;
 
 export const EXPENSE_CATEGORIES: readonly string[] = [
   'Housing',
@@ -81,6 +91,7 @@ export interface Transaction {
   title: string;
   amount: number;
   category: TransactionCategory;
+  paymentMethod?: PaymentMethod;
   date: string; // YYYY-MM-DD
   monthKey: string; // YYYY-MM
   note?: string;
@@ -114,6 +125,7 @@ export interface UserPreferences {
   currency: CurrencyCode;
   monthlySavingsTarget: number;
   categories?: CategoryCatalog;
+  paymentMethods?: string[];
 }
 
 export type ActiveTab = 'dashboard' | 'history' | 'budgets' | 'savings';

@@ -10,6 +10,7 @@ import {
 import { MAX_NOTE_LENGTH, MAX_TITLE_LENGTH, TransactionInput } from '../utils/finance';
 import { getTodayDateString } from '../utils/seedData';
 import { CategorySelect } from './CategorySelect';
+import { PaymentMethodSelect } from './PaymentMethodSelect';
 
 interface TransactionModalProps {
   isOpen: boolean;
@@ -18,6 +19,7 @@ interface TransactionModalProps {
   currency: CurrencyCode;
   savingsGoals: readonly SavingsGoal[];
   categoryCatalog: CategoryCatalog;
+  paymentMethods: readonly string[];
   onAddCategory: (
     type: TransactionType,
     name: string,
@@ -26,6 +28,10 @@ interface TransactionModalProps {
     type: TransactionType,
     name: string,
   ) => Promise<{ ok: boolean; error?: string }>;
+  onAddPaymentMethod: (
+    name: string,
+  ) => Promise<{ ok: boolean; paymentMethod?: string; error?: string }>;
+  onRemovePaymentMethod: (name: string) => Promise<{ ok: boolean; error?: string }>;
   onClose: () => void;
   onSubmit: (input: TransactionInput) => Promise<{ ok: boolean; errors?: Record<string, string> }>;
 }
@@ -43,8 +49,11 @@ export function TransactionModal({
   currency,
   savingsGoals,
   categoryCatalog,
+  paymentMethods,
   onAddCategory,
   onRemoveCategory,
+  onAddPaymentMethod,
+  onRemovePaymentMethod,
   onClose,
   onSubmit,
 }: TransactionModalProps) {
@@ -54,6 +63,7 @@ export function TransactionModal({
   const [category, setCategory] = useState<TransactionCategory>(
     categoryCatalog[initialType][0] ?? 'Other',
   );
+  const [paymentMethod, setPaymentMethod] = useState<string>(paymentMethods[0] ?? 'Cash');
   const [date, setDate] = useState(getTodayDateString());
   const [note, setNote] = useState('');
   const [savingsGoalId, setSavingsGoalId] = useState('');
@@ -66,6 +76,7 @@ export function TransactionModal({
     setTitle('');
     setAmount('');
     setCategory(categoryCatalog[initialType][0] ?? 'Other');
+    setPaymentMethod(paymentMethods[0] ?? 'Cash');
     const today = getTodayDateString();
     setDate(today.startsWith(defaultMonthKey) ? today : `${defaultMonthKey}-15`);
     setNote('');
@@ -81,6 +92,13 @@ export function TransactionModal({
       setCategory(availableCategories[0]);
     }
   }, [isOpen, availableCategories, category]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (paymentMethods.length > 0 && !paymentMethods.includes(paymentMethod)) {
+      setPaymentMethod(paymentMethods[0]);
+    }
+  }, [isOpen, paymentMethods, paymentMethod]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -113,6 +131,7 @@ export function TransactionModal({
         title,
         amount,
         category,
+        paymentMethod: type === 'outflow' ? paymentMethod : undefined,
         date,
         note,
         savingsGoalId: type === 'savings' && savingsGoalId ? savingsGoalId : undefined,
@@ -176,7 +195,7 @@ export function TransactionModal({
                     className={`min-h-[44px] px-2 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap ${
                       active
                         ? opt.value === 'savings'
-                          ? 'bg-[#0F8A5F] text-white shadow-sm'
+                          ? 'bg-[#C23078] text-white shadow-sm'
                           : 'bg-[#0F5CA8] text-white shadow-sm'
                         : 'text-[#3B556B] hover:text-[#0B253A]'
                     }`}
@@ -214,7 +233,7 @@ export function TransactionModal({
               className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#CBDCE8] bg-white text-sm text-[#0B253A] placeholder:text-[#7D95A8] focus:border-[#0F5CA8]"
             />
             {errors.title && (
-              <p id="tx-title-error" role="alert" className="text-xs font-medium text-[#BE123C] mt-1">
+              <p id="tx-title-error" role="alert" className="text-xs font-medium text-[#C81E1E] mt-1">
                 {errors.title}
               </p>
             )}
@@ -243,7 +262,7 @@ export function TransactionModal({
                 className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#CBDCE8] bg-white text-sm font-mono tabular-nums text-[#0B253A] placeholder:text-[#7D95A8] focus:border-[#0F5CA8]"
               />
               {errors.amount && (
-                <p id="tx-amount-error" role="alert" className="text-xs font-medium text-[#BE123C] mt-1">
+                <p id="tx-amount-error" role="alert" className="text-xs font-medium text-[#C81E1E] mt-1">
                   {errors.amount}
                 </p>
               )}
@@ -266,7 +285,7 @@ export function TransactionModal({
                 className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#CBDCE8] bg-white text-sm font-mono tabular-nums text-[#0B253A] focus:border-[#0F5CA8]"
               />
               {errors.date && (
-                <p id="tx-date-error" role="alert" className="text-xs font-medium text-[#BE123C] mt-1">
+                <p id="tx-date-error" role="alert" className="text-xs font-medium text-[#C81E1E] mt-1">
                   {errors.date}
                 </p>
               )}
@@ -289,14 +308,44 @@ export function TransactionModal({
               }}
               onAddCategory={(name) => onAddCategory(type, name)}
               onRemoveCategory={(name) => onRemoveCategory(type, name)}
-              accent={type === 'savings' ? 'green' : 'blue'}
+              accent={type === 'savings' ? 'pink' : 'blue'}
             />
             {errors.category && (
-              <p role="alert" className="text-xs font-medium text-[#BE123C] mt-1">
+              <p role="alert" className="text-xs font-medium text-[#C81E1E] mt-1">
                 {errors.category}
               </p>
             )}
           </div>
+
+          {/* Mode of Payment (Expenses) */}
+          {type === 'outflow' && (
+            <div>
+              <label
+                htmlFor="tx-payment-method"
+                className="block text-sm font-medium text-[#0B253A] mb-1.5"
+              >
+                Payment method
+              </label>
+              <PaymentMethodSelect
+                id="tx-payment-method"
+                paymentMethods={paymentMethods}
+                value={paymentMethod}
+                onChange={(nextMethod) => {
+                  setPaymentMethod(nextMethod);
+                  if (errors.paymentMethod) {
+                    setErrors((prev) => ({ ...prev, paymentMethod: '' }));
+                  }
+                }}
+                onAddPaymentMethod={onAddPaymentMethod}
+                onRemovePaymentMethod={onRemovePaymentMethod}
+              />
+              {errors.paymentMethod && (
+                <p role="alert" className="text-xs font-medium text-[#C81E1E] mt-1">
+                  {errors.paymentMethod}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Optional Savings Goal Link */}
           {type === 'savings' && savingsGoals.length > 0 && (
@@ -349,7 +398,7 @@ export function TransactionModal({
               disabled={submitting}
               className={`min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-colors whitespace-nowrap disabled:opacity-60 ${
                 type === 'savings'
-                  ? 'bg-[#0F8A5F] hover:bg-[#0B6E4B]'
+                  ? 'bg-[#C23078] hover:bg-[#9E225F]'
                   : 'bg-[#0F5CA8] hover:bg-[#0B4B8A]'
               }`}
             >

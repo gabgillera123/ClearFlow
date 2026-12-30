@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addCategoryToCatalog,
+  addPaymentMethodToList,
   buildSafeBudgetDocId,
   computeBudgetProgress,
   computeCategoryBreakdown,
@@ -12,15 +13,17 @@ import {
   formatAxisCurrency,
   formatCurrency,
   getAllUniqueCategories,
+  getAllUniquePaymentMethods,
   getBudgetStatus,
   removeCategoryFromCatalog,
+  removePaymentMethodFromList,
   shiftMonthKey,
   VALID_ID_REGEX,
   validateBudgetInput,
   validateSavingsGoalInput,
   validateTransactionInput,
 } from './finance';
-import { DEFAULT_CATEGORY_CATALOG } from '../types/finance';
+import { DEFAULT_CATEGORY_CATALOG, DEFAULT_PAYMENT_METHODS } from '../types/finance';
 import { createSeedDataset } from './seedData';
 
 test('computeMonthlySummary accurately totals inflow, outflow, savings, and budget remaining', () => {
@@ -253,4 +256,60 @@ test('custom categories work in validation, analytics, history list, and safe Fi
     [customTx],
   );
   assert.ok(uniqueCats.includes('Pet Care'));
+});
+
+test('payment methods support custom add/remove, transaction validation, and history filtering', () => {
+  const added = addPaymentMethodToList(DEFAULT_PAYMENT_METHODS, '  GCash   Wallet ');
+  assert.equal(added.ok, true);
+  assert.equal(added.paymentMethod, 'GCash Wallet');
+  assert.ok(added.paymentMethods.includes('GCash Wallet'));
+
+  const dup = addPaymentMethodToList(added.paymentMethods, 'gcash wallet');
+  assert.equal(dup.ok, false);
+  assert.match(dup.error ?? '', /already exists/i);
+
+  const removed = removePaymentMethodFromList(added.paymentMethods, 'Cash');
+  assert.equal(removed.ok, true);
+  assert.ok(!removed.paymentMethods.includes('Cash'));
+
+  const blockedLast = removePaymentMethodFromList(['Only Card'], 'Only Card');
+  assert.equal(blockedLast.ok, false);
+
+  const validTx = validateTransactionInput({
+    type: 'outflow',
+    title: 'Coffee Shop',
+    amount: 7.5,
+    category: 'Dining',
+    paymentMethod: '  GCash Wallet ',
+    date: '2026-12-23',
+  });
+  assert.equal(validTx.valid, true);
+  assert.equal(validTx.sanitized?.paymentMethod, 'GCash Wallet');
+
+  const tooLongTx = validateTransactionInput({
+    type: 'outflow',
+    title: 'Coffee Shop',
+    amount: 7.5,
+    category: 'Dining',
+    paymentMethod: 'A'.repeat(45),
+    date: '2026-12-23',
+  });
+  assert.equal(tooLongTx.valid, false);
+  assert.ok(tooLongTx.errors.paymentMethod);
+
+  const dataset = createSeedDataset('u1', '2026-12');
+  const eWalletOnly = filterTransactions(dataset.transactions, {
+    search: '',
+    type: 'all',
+    category: 'all',
+    paymentMethod: 'E-Wallet',
+    monthKey: '2026-12',
+  });
+  assert.ok(eWalletOnly.length >= 2);
+  assert.ok(eWalletOnly.every((tx) => tx.paymentMethod === 'E-Wallet'));
+
+  const uniqueMethods = getAllUniquePaymentMethods(['Cash'], [
+    { ...dataset.transactions[1], paymentMethod: 'Apple Pay' },
+  ]);
+  assert.deepEqual(uniqueMethods, ['Cash', 'Apple Pay']);
 });

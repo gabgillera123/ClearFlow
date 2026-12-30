@@ -5,10 +5,12 @@ import {
   CategorySpendPoint,
   CurrencyCode,
   DEFAULT_CATEGORY_CATALOG,
+  DEFAULT_PAYMENT_METHODS,
   ExpenseCategory,
   MonthlyBudget,
   MonthlySummary,
   MonthlyTrendPoint,
+  PaymentMethod,
   SavingsGoal,
   Transaction,
   TransactionCategory,
@@ -20,6 +22,8 @@ export const MAX_NOTE_LENGTH = 300;
 export const MAX_GOAL_NAME_LENGTH = 80;
 export const MAX_CATEGORY_LENGTH = 40;
 export const MAX_CATEGORIES_PER_TYPE = 30;
+export const MAX_PAYMENT_METHOD_LENGTH = 40;
+export const MAX_PAYMENT_METHODS = 20;
 export const MAX_AMOUNT = 100000000;
 export const DATE_REGEX = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 export const MONTH_KEY_REGEX = /^[0-9]{4}-[0-9]{2}$/;
@@ -286,6 +290,7 @@ export interface TransactionFilterOptions {
   search: string;
   type: 'all' | TransactionType;
   category: 'all' | TransactionCategory;
+  paymentMethod?: 'all' | PaymentMethod;
   monthKey: 'all' | string;
 }
 
@@ -294,13 +299,20 @@ export function filterTransactions(
   options: TransactionFilterOptions,
 ): Transaction[] {
   const query = options.search.trim().toLowerCase();
+  const paymentFilter = options.paymentMethod ?? 'all';
   return transactions
     .filter((tx) => {
       if (options.type !== 'all' && tx.type !== options.type) return false;
       if (options.category !== 'all' && tx.category !== options.category) return false;
+      if (
+        paymentFilter !== 'all' &&
+        (tx.paymentMethod ?? '').toLowerCase() !== paymentFilter.toLowerCase()
+      ) {
+        return false;
+      }
       if (options.monthKey !== 'all' && tx.monthKey !== options.monthKey) return false;
       if (query) {
-        const haystack = `${tx.title} ${tx.category} ${tx.note ?? ''} ${tx.date}`.toLowerCase();
+        const haystack = `${tx.title} ${tx.category} ${tx.paymentMethod ?? ''} ${tx.note ?? ''} ${tx.date}`.toLowerCase();
         if (!haystack.includes(query)) return false;
       }
       return true;
@@ -333,6 +345,7 @@ export interface TransactionInput {
   title: string;
   amount: number | string;
   category: TransactionCategory;
+  paymentMethod?: PaymentMethod;
   date: string;
   note?: string;
   savingsGoalId?: string;
@@ -343,6 +356,7 @@ export function validateTransactionInput(input: TransactionInput): ValidationRes
   title: string;
   amount: number;
   category: TransactionCategory;
+  paymentMethod?: PaymentMethod;
   date: string;
   monthKey: string;
   note?: string;
@@ -352,6 +366,9 @@ export function validateTransactionInput(input: TransactionInput): ValidationRes
   const title = input.title.trim();
   const parsedAmount = typeof input.amount === 'number' ? input.amount : Number(input.amount);
   const note = input.note?.trim() ?? '';
+  const normalizedPaymentMethod = input.paymentMethod
+    ? normalizePaymentMethodName(input.paymentMethod)
+    : '';
 
   if (!title) {
     errors.title = 'Enter a description or merchant name.';
@@ -375,6 +392,10 @@ export function validateTransactionInput(input: TransactionInput): ValidationRes
     errors.category = 'Choose a valid category.';
   } else if (normalizedCategory.length > MAX_CATEGORY_LENGTH) {
     errors.category = `Keep category names under ${MAX_CATEGORY_LENGTH} characters.`;
+  }
+
+  if (normalizedPaymentMethod.length > MAX_PAYMENT_METHOD_LENGTH) {
+    errors.paymentMethod = `Keep payment method names under ${MAX_PAYMENT_METHOD_LENGTH} characters.`;
   }
 
   if (!DATE_REGEX.test(input.date)) {
@@ -401,6 +422,7 @@ export function validateTransactionInput(input: TransactionInput): ValidationRes
       title,
       amount: roundMoney(parsedAmount),
       category: normalizedCategory,
+      ...(normalizedPaymentMethod ? { paymentMethod: normalizedPaymentMethod } : {}),
       date: input.date,
       monthKey: toMonthKey(input.date),
       ...(note ? { note } : {}),
@@ -640,4 +662,99 @@ export function buildSafeBudgetDocId(monthKey: string, category: string): string
   }
   const hashHex = (hash >>> 0).toString(36);
   return `budget_${monthPart}_${slug || 'custom'}_${hashHex}`.slice(0, 128);
+}
+
+export function normalizePaymentMethodName(raw: string): string {
+  return raw.trim().replace(/\s+/g, ' ');
+}
+
+export function sanitizePaymentMethodList(list?: unknown): string[] {
+  if (!Array.isArray(list)) return [...DEFAULT_PAYMENT_METHODS];
+  const seen = new Set<string>();
+  const clean: string[] = [];
+  for (const item of list) {
+    if (typeof item !== 'string') continue;
+    const normalized = normalizePaymentMethodName(item).slice(0, MAX_PAYMENT_METHOD_LENGTH);
+    if (!normalized) continue;
+    const key = normalized.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    clean.push(normalized);
+    if (clean.length >= MAX_PAYMENT_METHODS) break;
+  }
+  return clean.length > 0 ? clean : [...DEFAULT_PAYMENT_METHODS];
+}
+
+export function addPaymentMethodToList(
+  list: readonly string[],
+  rawName: string,
+): { ok: boolean; paymentMethods: string[]; paymentMethod?: string; error?: string } {
+  const name = normalizePaymentMethodName(rawName);
+  if (!name) {
+    return { ok: false, paymentMethods: [...list], error: 'Enter a payment method name.' };
+  }
+  if (name.length > MAX_PAYMENT_METHOD_LENGTH) {
+    return {
+      ok: false,
+      paymentMethods: [...list],
+      error: `Keep payment method names under ${MAX_PAYMENT_METHOD_LENGTH} characters.`,
+    };
+  }
+  if (list.some((item) => item.toLowerCase() === name.toLowerCase())) {
+    return { ok: false, paymentMethods: [...list], error: 'That payment method already exists.' };
+  }
+  if (list.length >= MAX_PAYMENT_METHODS) {
+    return {
+      ok: false,
+      paymentMethods: [...list],
+      error: `Maximum of ${MAX_PAYMENT_METHODS} payment methods reached.`,
+    };
+  }
+  return {
+    ok: true,
+    paymentMethod: name,
+    paymentMethods: [...list, name],
+  };
+}
+
+export function removePaymentMethodFromList(
+  list: readonly string[],
+  methodName: string,
+): { ok: boolean; paymentMethods: string[]; error?: string } {
+  const exists = list.some((item) => item === methodName);
+  if (!exists) {
+    return { ok: false, paymentMethods: [...list], error: 'Payment method not found.' };
+  }
+  if (list.length <= 1) {
+    return {
+      ok: false,
+      paymentMethods: [...list],
+      error: 'Keep at least one payment method.',
+    };
+  }
+  return {
+    ok: true,
+    paymentMethods: list.filter((item) => item !== methodName),
+  };
+}
+
+export function getAllUniquePaymentMethods(
+  methods: readonly string[],
+  transactions: readonly Transaction[] = [],
+): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  const pushUnique = (value?: string) => {
+    if (!value) return;
+    const clean = normalizePaymentMethodName(value);
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push(clean);
+  };
+
+  for (const m of methods) pushUnique(m);
+  for (const tx of transactions) pushUnique(tx.paymentMethod);
+  return result;
 }

@@ -9,8 +9,10 @@ import {
   MAX_AMOUNT,
   MAX_CATEGORY_LENGTH,
   MAX_NOTE_LENGTH,
+  MAX_PAYMENT_METHOD_LENGTH,
   MAX_TITLE_LENGTH,
   normalizeCategoryName,
+  normalizePaymentMethodName,
   roundMoney,
 } from './finance';
 
@@ -41,6 +43,7 @@ export interface ColumnMapping {
   outflowCol: number | null;
   typeCol: number | null;
   categoryCol: number | null;
+  paymentMethodCol: number | null;
   noteCol: number | null;
   signConvention: SignConvention;
 }
@@ -53,6 +56,7 @@ export interface ImportPreviewRow {
   title: string;
   amount: number;
   category: string;
+  paymentMethod?: string;
   date: string;
   note?: string;
   isDuplicate: boolean;
@@ -96,6 +100,9 @@ const HEADER_KEYWORDS = [
   'category',
   'type',
   'cashflow',
+  'payment',
+  'method',
+  'mode',
 ];
 
 const SUMMARY_ROW_REGEX =
@@ -428,6 +435,11 @@ export function autoDetectColumnMapping(
     /\b(category|bucket|tag)\b/,
   ]);
 
+  const paymentMethodCol = findHeader([
+    /^(payment\s*method|mode\s*of\s*payment|payment\s*mode|paid\s*via|paid\s*by|method|mop)$/,
+    /(payment\s*method|payment\s*mode|mode\s*of\s*payment|paid\s*(via|by|with)|wallet|card)/,
+  ]);
+
   const noteCol = findHeader([
     /^(note|notes|memo|remarks|comment|comments)$/,
     /\b(note|memo|remark|comment)\b/,
@@ -542,6 +554,7 @@ export function autoDetectColumnMapping(
     outflowCol: amountMode === 'split' ? outflowCol : null,
     typeCol,
     categoryCol,
+    paymentMethodCol,
     noteCol,
     signConvention,
   };
@@ -714,6 +727,14 @@ export function buildImportPreviewRows(
     const title = (rawTitle || 'Imported entry').slice(0, MAX_TITLE_LENGTH);
     const rawNote = mapping.noteCol !== null ? cellToString(rawRow[mapping.noteCol]) : '';
     const note = rawNote ? rawNote.slice(0, MAX_NOTE_LENGTH) : undefined;
+    const rawPaymentMethod =
+      mapping.paymentMethodCol !== null
+        ? normalizePaymentMethodName(cellToString(rawRow[mapping.paymentMethodCol])).slice(
+            0,
+            MAX_PAYMENT_METHOD_LENGTH,
+          )
+        : '';
+    const paymentMethod = rawPaymentMethod || undefined;
 
     // Resolve category
     const rawCategory =
@@ -765,6 +786,7 @@ export function buildImportPreviewRows(
       title,
       amount,
       category,
+      ...(paymentMethod ? { paymentMethod } : {}),
       date: finalDate,
       ...(note ? { note } : {}),
       isDuplicate,
@@ -793,12 +815,12 @@ export function buildImportPreviewRows(
 
 export function downloadSampleImportWorkbook(): void {
   const sampleRows = [
-    ['Date', 'Description', 'Type', 'Category', 'Amount', 'Note'],
-    ['2026-12-01', 'Monthly Salary Deposit', 'Income', 'Salary', 3200.0, 'Direct deposit'],
-    ['2026-12-03', 'Greenleaf Grocery Store', 'Expense', 'Groceries', 124.85, 'Weekly groceries'],
-    ['2026-12-05', 'City Electric Utility', 'Expense', 'Utilities', 92.4, 'Monthly power bill'],
-    ['2026-12-08', 'Emergency Reserve Transfer', 'Savings', 'Emergency Fund', 400.0, 'Auto transfer'],
-    ['2026-12-10', 'Neighborhood Vet Clinic', 'Expense', 'Pet Care', 78.0, 'Custom category example'],
+    ['Date', 'Description', 'Type', 'Category', 'Payment Method', 'Amount', 'Note'],
+    ['2026-12-01', 'Monthly Salary Deposit', 'Income', 'Salary', '', 3200.0, 'Direct deposit'],
+    ['2026-12-03', 'Greenleaf Grocery Store', 'Expense', 'Groceries', 'Credit Card', 124.85, 'Weekly groceries'],
+    ['2026-12-05', 'City Electric Utility', 'Expense', 'Utilities', 'Bank Transfer', 92.4, 'Monthly power bill'],
+    ['2026-12-08', 'Emergency Reserve Transfer', 'Savings', 'Emergency Fund', '', 400.0, 'Auto transfer'],
+    ['2026-12-10', 'Neighborhood Vet Clinic', 'Expense', 'Pet Care', 'Debit Card', 78.0, 'Custom category example'],
   ];
 
   const wb = XLSX.utils.book_new();
@@ -808,6 +830,7 @@ export function downloadSampleImportWorkbook(): void {
     { wch: 28 },
     { wch: 12 },
     { wch: 18 },
+    { wch: 16 },
     { wch: 12 },
     { wch: 26 },
   ];

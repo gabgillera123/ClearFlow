@@ -40,9 +40,9 @@ interface BudgetsViewProps {
 }
 
 const STATUS_META = {
-  on_track: { label: 'On track', textClass: 'text-[#0F8A5F]', barClass: 'bg-[#0F8A5F]' },
+  on_track: { label: 'On track', textClass: 'text-[#C23078]', barClass: 'bg-[#C23078]' },
   near_limit: { label: 'Near limit', textClass: 'text-[#B45309]', barClass: 'bg-[#D97706]' },
-  over_budget: { label: 'Over budget', textClass: 'text-[#BE123C]', barClass: 'bg-[#BE123C]' },
+  over_budget: { label: 'Over budget', textClass: 'text-[#C81E1E]', barClass: 'bg-[#C81E1E]' },
 } as const;
 
 export function BudgetsView({
@@ -149,7 +149,7 @@ export function BudgetsView({
           <p className="text-sm font-medium text-[#3B556B]">Budget Health</p>
           <p
             className={`text-2xl font-bold font-mono tabular-nums mt-1.5 ${
-              summary.budgetRemaining < 0 ? 'text-[#BE123C]' : 'text-[#0F8A5F]'
+              summary.budgetRemaining < 0 ? 'text-[#C81E1E]' : 'text-[#C23078]'
             }`}
           >
             {summary.budgetRemaining < 0 ? '-' : ''}
@@ -179,7 +179,7 @@ export function BudgetsView({
                 Budget Limit
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#0F8A5F]" aria-hidden="true" />
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#C23078]" aria-hidden="true" />
                 On Track
               </span>
               <span className="inline-flex items-center gap-1.5">
@@ -234,10 +234,10 @@ export function BudgetsView({
                         key={entry.category}
                         fill={
                           entry.status === 'over_budget'
-                            ? '#BE123C'
+                            ? '#C81E1E'
                             : entry.status === 'near_limit'
                               ? '#D97706'
-                              : '#0F8A5F'
+                              : '#C23078'
                         }
                       />
                     ))}
@@ -294,7 +294,7 @@ export function BudgetsView({
                   className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#CBDCE8] bg-white text-sm font-mono tabular-nums text-[#0B253A] placeholder:text-[#7D95A8] focus:border-[#0F5CA8]"
                 />
                 {formErrors.limitAmount && (
-                  <p id="budget-limit-err" role="alert" className="text-xs font-medium text-[#BE123C] mt-1">
+                  <p id="budget-limit-err" role="alert" className="text-xs font-medium text-[#C81E1E] mt-1">
                     {formErrors.limitAmount}
                   </p>
                 )}
@@ -378,7 +378,7 @@ export function BudgetsView({
                           type="button"
                           onClick={() => void handleSaveEdit(item)}
                           aria-label={`Save ${item.category} budget`}
-                          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-[#0F8A5F] text-white hover:bg-[#0B6E4B]"
+                          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-[#C23078] text-white hover:bg-[#9E225F]"
                         >
                           <Check className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -410,7 +410,7 @@ export function BudgetsView({
                             type="button"
                             onClick={() => void onDeleteBudget(rawBudget)}
                             aria-label={`Remove ${item.category} budget`}
-                            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#5C768C] hover:text-[#BE123C] hover:bg-[#FEF2F2] transition-colors"
+                            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#5C768C] hover:text-[#C81E1E] hover:bg-[#FEF2F2] transition-colors"
                           >
                             <Trash2 className="w-4 h-4" aria-hidden="true" />
                           </button>
@@ -420,7 +420,7 @@ export function BudgetsView({
                   </div>
 
                   {isEditing && editError && (
-                    <p role="alert" className="text-xs font-medium text-[#BE123C]">
+                    <p role="alert" className="text-xs font-medium text-[#C81E1E]">
                       {editError}
                     </p>
                   )}

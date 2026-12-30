@@ -42,6 +42,7 @@ interface ImportSheetModalProps {
   currency: CurrencyCode;
   existingTransactions: readonly Transaction[];
   categoryCatalog: CategoryCatalog;
+  paymentMethods: readonly string[];
   onClose: () => void;
   onImport: (payload: {
     rows: TransactionInput[];
@@ -65,6 +66,7 @@ export function ImportSheetModal({
   currency,
   existingTransactions,
   categoryCatalog,
+  paymentMethods,
   onClose,
   onImport,
   onJumpToMonth,
@@ -269,6 +271,7 @@ export function ImportSheetModal({
         title: row.title.trim() || 'Imported entry',
         amount: row.amount,
         category: row.category.trim() || categoryCatalog[row.type][0] || 'Other',
+        ...(row.paymentMethod?.trim() ? { paymentMethod: row.paymentMethod.trim() } : {}),
         date: row.date,
         ...(row.note ? { note: row.note } : {}),
       }));
@@ -363,7 +366,7 @@ export function ImportSheetModal({
           {parseError && (
             <div
               role="alert"
-              className="p-3.5 rounded-xl bg-[#FEF2F2] border border-[#FECDD3] text-xs font-medium text-[#9F1239] flex items-start gap-2"
+              className="p-3.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-xs font-medium text-[#991B1B] flex items-start gap-2"
             >
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{parseError}</span>
@@ -428,7 +431,7 @@ export function ImportSheetModal({
                     onClick={downloadSampleImportWorkbook}
                     className="min-h-[44px] px-4 py-2.5 rounded-xl border border-[#CBDCE8] bg-white text-sm font-semibold text-[#0B253A] hover:bg-[#EEF5FA] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
                   >
-                    <Download className="w-4 h-4 text-[#0F8A5F]" aria-hidden="true" />
+                    <Download className="w-4 h-4 text-[#C23078]" aria-hidden="true" />
                     Download Sample Sheet
                   </button>
                 </div>
@@ -579,7 +582,7 @@ export function ImportSheetModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label htmlFor="map-date" className="block text-xs font-semibold text-[#0B253A] mb-1">
-                    Date column <span className="text-[#BE123C]">*</span>
+                    Date column <span className="text-[#C81E1E]">*</span>
                   </label>
                   <select
                     id="map-date"
@@ -622,7 +625,7 @@ export function ImportSheetModal({
                 {mapping.amountMode === 'single' ? (
                   <div>
                     <label htmlFor="map-amount" className="block text-xs font-semibold text-[#0B253A] mb-1">
-                      Amount column <span className="text-[#BE123C]">*</span>
+                      Amount column <span className="text-[#C81E1E]">*</span>
                     </label>
                     <select
                       id="map-amount"
@@ -736,6 +739,29 @@ export function ImportSheetModal({
                 </div>
 
                 <div>
+                  <label htmlFor="map-payment-method" className="block text-xs font-semibold text-[#0B253A] mb-1">
+                    Payment Method (optional)
+                  </label>
+                  <select
+                    id="map-payment-method"
+                    value={colVal(mapping.paymentMethodCol)}
+                    onChange={(e) =>
+                      setMapping((prev) =>
+                        prev ? { ...prev, paymentMethodCol: parseColVal(e.target.value) } : prev,
+                      )
+                    }
+                    className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[#CBDCE8] bg-white text-sm text-[#0B253A]"
+                  >
+                    <option value={NONE_COL}>— Ignore —</option>
+                    {activeSheet.headers.map((h, i) => (
+                      <option key={i} value={i}>
+                        {h}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
                   <label htmlFor="map-note" className="block text-xs font-semibold text-[#0B253A] mb-1">
                     Note / Memo (optional)
                   </label>
@@ -815,7 +841,7 @@ export function ImportSheetModal({
                 </div>
                 <div className="p-3 rounded-xl bg-[#F6F9FC] border border-[#E6EFF5]">
                   <p className="text-[#5C768C]">Savings</p>
-                  <p className="text-base font-bold text-[#0F8A5F] font-mono tabular-nums mt-0.5 truncate">
+                  <p className="text-base font-bold text-[#C23078] font-mono tabular-nums mt-0.5 truncate">
                     {formatCurrency(reviewTotals.savings, currency)}
                   </p>
                 </div>
@@ -839,7 +865,7 @@ export function ImportSheetModal({
                     </span>
                   )}
                   {metaStats.truncatedCount > 0 && (
-                    <span className="font-medium text-[#9F1239]">
+                    <span className="font-medium text-[#991B1B]">
                       Capped at {MAX_IMPORT_ROWS} rows per import ({metaStats.truncatedCount} extra rows omitted)
                     </span>
                   )}
@@ -848,19 +874,19 @@ export function ImportSheetModal({
 
               {/* New Categories Opt-In */}
               {allNewCategoryNames.length > 0 && (
-                <label className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#E6F6F0]/70 border border-[#BCE5D5] text-xs text-[#0B253A] cursor-pointer">
+                <label className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#FCEAF3]/70 border border-[#F0C2D9] text-xs text-[#0B253A] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={addNewCategories}
                     onChange={(e) => setAddNewCategories(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 accent-[#0F8A5F] rounded"
+                    className="mt-0.5 w-4 h-4 accent-[#C23078] rounded"
                   />
                   <span>
                     <span className="font-semibold">
                       Add {allNewCategoryNames.length} new{' '}
                       {allNewCategoryNames.length === 1 ? 'category' : 'categories'} to my dropdowns:
                     </span>{' '}
-                    <span className="text-[#0B6E4B] font-medium">
+                    <span className="text-[#9E225F] font-medium">
                       {allNewCategoryNames.slice(0, 8).join(', ')}
                       {allNewCategoryNames.length > 8 ? ` +${allNewCategoryNames.length - 8} more` : ''}
                     </span>
@@ -990,9 +1016,36 @@ export function ImportSheetModal({
                               ))}
                             </select>
                             {row.isNewCategory && (
-                              <span className="text-[11px] font-semibold text-[#0F8A5F]">
+                              <span className="text-[11px] font-semibold text-[#C23078]">
                                 New category
                               </span>
+                            )}
+                            {row.type === 'outflow' && (
+                              <>
+                                <label htmlFor={`pm-${row.rowId}`} className="text-[#5C768C] ml-1">
+                                  Payment:
+                                </label>
+                                <select
+                                  id={`pm-${row.rowId}`}
+                                  value={row.paymentMethod ?? ''}
+                                  onChange={(e) =>
+                                    updateRow(row.rowId, {
+                                      paymentMethod: e.target.value || undefined,
+                                    })
+                                  }
+                                  className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#CBDCE8] bg-white text-xs text-[#0B253A]"
+                                >
+                                  <option value="">Not specified</option>
+                                  {(row.paymentMethod && !paymentMethods.includes(row.paymentMethod)
+                                    ? [row.paymentMethod, ...paymentMethods]
+                                    : paymentMethods
+                                  ).map((m) => (
+                                    <option key={m} value={m}>
+                                      {m}
+                                    </option>
+                                  ))}
+                                </select>
+                              </>
                             )}
                           </div>
 
@@ -1003,7 +1056,7 @@ export function ImportSheetModal({
                               </span>
                             )}
                             {row.issues.length > 0 && (
-                              <span className="text-[11px] font-semibold text-[#BE123C]">
+                              <span className="text-[11px] font-semibold text-[#C81E1E]">
                                 {row.issues.join(' · ')}
                               </span>
                             )}
@@ -1023,7 +1076,7 @@ export function ImportSheetModal({
           {/* STEP 4: COMPLETE */}
           {step === 'done' && importResult && (
             <div className="py-8 text-center space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-[#E6F6F0] text-[#0F8A5F] flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-2xl bg-[#FCEAF3] text-[#C23078] flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-6 h-6" aria-hidden="true" />
               </div>
               <div>
@@ -1102,7 +1155,7 @@ export function ImportSheetModal({
               type="button"
               disabled={selectedValidRows.length === 0 || importing}
               onClick={() => void handleConfirmImport()}
-              className="min-h-[44px] px-5 py-2 rounded-xl bg-[#0F8A5F] text-white text-sm font-semibold hover:bg-[#0B6E4B] disabled:opacity-50 inline-flex items-center gap-2 whitespace-nowrap"
+              className="min-h-[44px] px-5 py-2 rounded-xl bg-[#C23078] text-white text-sm font-semibold hover:bg-[#9E225F] disabled:opacity-50 inline-flex items-center gap-2 whitespace-nowrap"
             >
               <span>
                 {importing

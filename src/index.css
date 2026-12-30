@@ -17,9 +17,9 @@
   --color-ocean-hover: #0B4B8A;
   --color-ocean-soft: #E9F3FC;
 
-  --color-emerald-brand: #0F8A5F;
-  --color-emerald-hover: #0B6E4B;
-  --color-emerald-soft: #E6F6F0;
+  --color-pink-brand: #C23078;
+  --color-pink-hover: #9E225F;
+  --color-pink-soft: #FCEAF3;
 }
 
 @layer base {

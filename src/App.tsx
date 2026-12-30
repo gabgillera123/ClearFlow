@@ -28,6 +28,7 @@ import {
   filterTransactions,
   formatMonthLabel,
   getAllUniqueCategories,
+  getAllUniquePaymentMethods,
   shiftMonthKey,
 } from './utils/finance';
 import { getCurrentMonthKey } from './utils/seedData';
@@ -63,7 +64,7 @@ function ClearFlowLogo() {
           strokeWidth="2.4"
           strokeLinecap="round"
         />
-        <circle cx="21" cy="10.5" r="2.4" fill="#34D399" />
+        <circle cx="21" cy="10.5" r="2.4" fill="#F472B6" />
       </svg>
       <span className="font-bold text-lg tracking-tight text-[#0B253A]" style={{ fontFamily: 'var(--font-display)' }}>
         ClearFlow
@@ -192,6 +193,11 @@ export default function App() {
     [store.categories, store.transactions],
   );
 
+  const allFilterPaymentMethods = useMemo(
+    () => getAllUniquePaymentMethods(store.paymentMethods, store.transactions),
+    [store.paymentMethods, store.transactions],
+  );
+
   const activeNavMeta = NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
   const isEmptyWorkspace =
     store.transactions.length === 0 &&
@@ -277,7 +283,7 @@ export default function App() {
                   {store.user.email && (
                     <p className="text-[11px] text-[#5C768C] truncate">{store.user.email}</p>
                   )}
-                  <p className="text-[11px] font-medium text-[#0F8A5F] truncate">
+                  <p className="text-[11px] font-medium text-[#C23078] truncate">
                     Cloud sync active
                   </p>
                 </div>
@@ -364,7 +370,7 @@ export default function App() {
                   {store.user.email && (
                     <p className="text-[11px] text-[#5C768C] truncate">{store.user.email}</p>
                   )}
-                  <p className="text-[11px] font-medium text-[#0F8A5F]">Cloud sync active</p>
+                  <p className="text-[11px] font-medium text-[#C23078]">Cloud sync active</p>
                 </div>
               </div>
               <button
@@ -435,12 +441,12 @@ export default function App() {
           {store.errorMessage && (
             <div
               role="alert"
-              className="mb-5 p-4 rounded-xl bg-[#FEF2F2] border border-[#FECDD3] text-sm text-[#9F1239] flex items-start justify-between gap-3"
+              className="mb-5 p-4 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-sm text-[#991B1B] flex items-start justify-between gap-3"
             >
               <div className="space-y-1 min-w-0">
                 <p className="font-semibold">{store.errorMessage}</p>
                 {store.errorHint && (
-                  <p className="text-xs text-[#881337] leading-relaxed">{store.errorHint}</p>
+                  <p className="text-xs text-[#7F1D1D] leading-relaxed">{store.errorHint}</p>
                 )}
                 {store.errorRetryable && !store.isCloudMode && (
                   <div className="pt-1.5">
@@ -448,7 +454,7 @@ export default function App() {
                       type="button"
                       disabled={store.authBusy}
                       onClick={() => void store.signInWithGoogle()}
-                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white border border-[#FECDD3] text-xs font-semibold text-[#9F1239] hover:bg-[#FFF5F5] inline-flex items-center gap-1.5"
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white border border-[#FECACA] text-xs font-semibold text-[#991B1B] hover:bg-[#FFF5F5] inline-flex items-center gap-1.5"
                     >
                       <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                       Try again
@@ -460,7 +466,7 @@ export default function App() {
                 type="button"
                 onClick={store.dismissError}
                 aria-label="Dismiss error"
-                className="min-h-[36px] min-w-[36px] rounded-lg inline-flex items-center justify-center text-[#9F1239] hover:bg-[#FFE4E6] shrink-0"
+                className="min-h-[36px] min-w-[36px] rounded-lg inline-flex items-center justify-center text-[#991B1B] hover:bg-[#FEE2E2] shrink-0"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -534,6 +540,7 @@ export default function App() {
                 <HistoryView
                   transactions={store.transactions}
                   categories={allFilterCategories}
+                  paymentMethods={allFilterPaymentMethods}
                   selectedMonth={selectedMonth}
                   currency={store.preferences.currency}
                   onDeleteTransaction={store.deleteTransaction}
@@ -610,8 +617,11 @@ export default function App() {
         currency={store.preferences.currency}
         savingsGoals={store.savingsGoals}
         categoryCatalog={store.categories}
+        paymentMethods={store.paymentMethods}
         onAddCategory={store.addCategory}
         onRemoveCategory={store.removeCategory}
+        onAddPaymentMethod={store.addPaymentMethod}
+        onRemovePaymentMethod={store.removePaymentMethod}
         onClose={() => setModalOpen(false)}
         onSubmit={store.addTransaction}
       />
@@ -622,6 +632,7 @@ export default function App() {
         currency={store.preferences.currency}
         existingTransactions={store.transactions}
         categoryCatalog={store.categories}
+        paymentMethods={store.paymentMethods}
         onClose={() => setImportOpen(false)}
         onImport={store.importTransactionsBatch}
         onJumpToMonth={(monthKey) => setSelectedMonth(monthKey)}
