@@ -134,14 +134,14 @@ export function CategorySelect({
     }
   };
 
-  const accentText = accent === 'pink' ? 'text-[#C23078]' : 'text-[#0F5CA8]';
+  const accentText = accent === 'pink' ? 'text-[#A63D68]' : 'text-[#0F5CA8]';
   const accentSoftBg =
     accent === 'pink'
-      ? 'bg-[#FCEAF3] text-[#9E225F] hover:bg-[#F7D7E7]'
+      ? 'bg-[#FEF6F9] text-[#5C203B] border border-[#F2C7D7] hover:bg-[#F7D7E3]'
       : 'bg-[#E9F3FC] text-[#0F5CA8] hover:bg-[#D7E9FA]';
   const accentSolidBtn =
     accent === 'pink'
-      ? 'bg-[#C23078] hover:bg-[#9E225F] text-white'
+      ? 'bg-[#F7D7E3] border border-[#E5ACC2] hover:bg-[#F0C0D3] text-[#5C203B]'
       : 'bg-[#0F5CA8] hover:bg-[#0B4B8A] text-white';
 
   const canRemoveAny = categories.length > 1;

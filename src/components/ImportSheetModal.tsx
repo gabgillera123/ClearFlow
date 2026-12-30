@@ -431,7 +431,7 @@ export function ImportSheetModal({
                     onClick={downloadSampleImportWorkbook}
                     className="min-h-[44px] px-4 py-2.5 rounded-xl border border-[#CBDCE8] bg-white text-sm font-semibold text-[#0B253A] hover:bg-[#EEF5FA] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
                   >
-                    <Download className="w-4 h-4 text-[#C23078]" aria-hidden="true" />
+                    <Download className="w-4 h-4 text-[#A63D68]" aria-hidden="true" />
                     Download Sample Sheet
                   </button>
                 </div>
@@ -841,7 +841,7 @@ export function ImportSheetModal({
                 </div>
                 <div className="p-3 rounded-xl bg-[#F6F9FC] border border-[#E6EFF5]">
                   <p className="text-[#5C768C]">Savings</p>
-                  <p className="text-base font-bold text-[#C23078] font-mono tabular-nums mt-0.5 truncate">
+                  <p className="text-base font-bold text-[#A63D68] font-mono tabular-nums mt-0.5 truncate">
                     {formatCurrency(reviewTotals.savings, currency)}
                   </p>
                 </div>
@@ -874,19 +874,19 @@ export function ImportSheetModal({
 
               {/* New Categories Opt-In */}
               {allNewCategoryNames.length > 0 && (
-                <label className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#FCEAF3]/70 border border-[#F0C2D9] text-xs text-[#0B253A] cursor-pointer">
+                <label className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#FEF6F9] border border-[#F2C7D7] text-xs text-[#0B253A] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={addNewCategories}
                     onChange={(e) => setAddNewCategories(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 accent-[#C23078] rounded"
+                    className="mt-0.5 w-4 h-4 accent-[#A63D68] rounded"
                   />
                   <span>
                     <span className="font-semibold">
                       Add {allNewCategoryNames.length} new{' '}
                       {allNewCategoryNames.length === 1 ? 'category' : 'categories'} to my dropdowns:
                     </span>{' '}
-                    <span className="text-[#9E225F] font-medium">
+                    <span className="text-[#5C203B] font-medium">
                       {allNewCategoryNames.slice(0, 8).join(', ')}
                       {allNewCategoryNames.length > 8 ? ` +${allNewCategoryNames.length - 8} more` : ''}
                     </span>
@@ -1016,7 +1016,7 @@ export function ImportSheetModal({
                               ))}
                             </select>
                             {row.isNewCategory && (
-                              <span className="text-[11px] font-semibold text-[#C23078]">
+                              <span className="text-[11px] font-semibold text-[#A63D68]">
                                 New category
                               </span>
                             )}
@@ -1076,7 +1076,7 @@ export function ImportSheetModal({
           {/* STEP 4: COMPLETE */}
           {step === 'done' && importResult && (
             <div className="py-8 text-center space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-[#FCEAF3] text-[#C23078] flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-2xl bg-[#F7D7E3] text-[#5C203B] flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-6 h-6" aria-hidden="true" />
               </div>
               <div>
@@ -1155,7 +1155,7 @@ export function ImportSheetModal({
               type="button"
               disabled={selectedValidRows.length === 0 || importing}
               onClick={() => void handleConfirmImport()}
-              className="min-h-[44px] px-5 py-2 rounded-xl bg-[#C23078] text-white text-sm font-semibold hover:bg-[#9E225F] disabled:opacity-50 inline-flex items-center gap-2 whitespace-nowrap"
+              className="min-h-[44px] px-5 py-2 rounded-xl bg-[#F7D7E3] border border-[#E5ACC2] text-[#5C203B] text-sm font-semibold hover:bg-[#F0C0D3] disabled:opacity-50 inline-flex items-center gap-2 whitespace-nowrap"
             >
               <span>
                 {importing

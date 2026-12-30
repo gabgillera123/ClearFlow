@@ -40,7 +40,7 @@ interface BudgetsViewProps {
 }
 
 const STATUS_META = {
-  on_track: { label: 'On track', textClass: 'text-[#C23078]', barClass: 'bg-[#C23078]' },
+  on_track: { label: 'On track', textClass: 'text-[#A63D68]', barClass: 'bg-[#EDAEC6]' },
   near_limit: { label: 'Near limit', textClass: 'text-[#B45309]', barClass: 'bg-[#D97706]' },
   over_budget: { label: 'Over budget', textClass: 'text-[#C81E1E]', barClass: 'bg-[#C81E1E]' },
 } as const;
@@ -145,17 +145,23 @@ export function BudgetsView({
           </p>
         </article>
 
-        <article className="bg-white border border-[#DDE8F0] rounded-2xl p-5">
-          <p className="text-sm font-medium text-[#3B556B]">Budget Health</p>
+        <article
+          className={`rounded-2xl p-5 border ${
+            summary.budgetRemaining < 0
+              ? 'bg-white border-[#DDE8F0]'
+              : 'bg-[#FEF6F9] border-[#F2C7D7]'
+          }`}
+        >
+          <p className="text-sm font-medium text-[#5C203B]">Budget Health</p>
           <p
             className={`text-2xl font-bold font-mono tabular-nums mt-1.5 ${
-              summary.budgetRemaining < 0 ? 'text-[#C81E1E]' : 'text-[#C23078]'
+              summary.budgetRemaining < 0 ? 'text-[#C81E1E]' : 'text-[#A63D68]'
             }`}
           >
             {summary.budgetRemaining < 0 ? '-' : ''}
             {formatCurrency(Math.abs(summary.budgetRemaining), currency)}
           </p>
-          <p className="text-xs text-[#5C768C] mt-1">
+          <p className="text-xs text-[#6B4B5B] mt-1">
             {overCount === 0
               ? 'All categories within monthly cap'
               : `${overCount} ${overCount === 1 ? 'category' : 'categories'} over limit`}
@@ -179,7 +185,7 @@ export function BudgetsView({
                 Budget Limit
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#C23078]" aria-hidden="true" />
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#F7D7E3] border border-[#E0A3BA]" aria-hidden="true" />
                 On Track
               </span>
               <span className="inline-flex items-center gap-1.5">
@@ -237,8 +243,10 @@ export function BudgetsView({
                             ? '#C81E1E'
                             : entry.status === 'near_limit'
                               ? '#D97706'
-                              : '#C23078'
+                              : '#F7D7E3'
                         }
+                        stroke={entry.status === 'on_track' ? '#E0A3BA' : 'none'}
+                        strokeWidth={entry.status === 'on_track' ? 1 : 0}
                       />
                     ))}
                   </Bar>
@@ -378,7 +386,7 @@ export function BudgetsView({
                           type="button"
                           onClick={() => void handleSaveEdit(item)}
                           aria-label={`Save ${item.category} budget`}
-                          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-[#C23078] text-white hover:bg-[#9E225F]"
+                          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-[#F7D7E3] border border-[#E5ACC2] text-[#5C203B] hover:bg-[#F0C0D3]"
                         >
                           <Check className="w-4 h-4" aria-hidden="true" />
                         </button>

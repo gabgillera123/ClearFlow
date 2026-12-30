@@ -206,7 +206,7 @@ export function HistoryView({
             <span aria-hidden="true">·</span>
             <span className="text-[#0B253A]">Out: {formatCurrency(totals.outflow, currency)}</span>
             <span aria-hidden="true">·</span>
-            <span className="text-[#C23078]">Saved: {formatCurrency(totals.savings, currency)}</span>
+            <span className="text-[#A63D68]">Saved: {formatCurrency(totals.savings, currency)}</span>
           </div>
         </div>
       </section>
@@ -302,7 +302,7 @@ export function HistoryView({
                               isInflow
                                 ? 'text-[#0F5CA8] font-semibold'
                                 : isSavings
-                                  ? 'text-[#C23078] font-semibold'
+                                  ? 'text-[#A63D68] font-semibold'
                                   : 'text-[#3B556B] font-medium'
                             }
                           >
@@ -314,7 +314,7 @@ export function HistoryView({
                             isInflow
                               ? 'text-[#0F5CA8]'
                               : isSavings
-                                ? 'text-[#C23078]'
+                                ? 'text-[#A63D68]'
                                 : 'text-[#0B253A]'
                           }`}
                         >
@@ -364,7 +364,7 @@ export function HistoryView({
                             isInflow
                               ? 'text-[#0F5CA8] font-medium'
                               : isSavings
-                                ? 'text-[#C23078] font-medium'
+                                ? 'text-[#A63D68] font-medium'
                                 : 'text-[#5C768C]'
                           }
                         >
@@ -381,7 +381,7 @@ export function HistoryView({
                           isInflow
                             ? 'text-[#0F5CA8]'
                             : isSavings
-                              ? 'text-[#C23078]'
+                              ? 'text-[#A63D68]'
                               : 'text-[#0B253A]'
                         }`}
                       >

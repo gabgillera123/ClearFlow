@@ -64,7 +64,7 @@ function ClearFlowLogo() {
           strokeWidth="2.4"
           strokeLinecap="round"
         />
-        <circle cx="21" cy="10.5" r="2.4" fill="#F472B6" />
+        <circle cx="21" cy="10.5" r="2.4" fill="#F7D7E3" />
       </svg>
       <span className="font-bold text-lg tracking-tight text-[#0B253A]" style={{ fontFamily: 'var(--font-display)' }}>
         ClearFlow
@@ -283,7 +283,7 @@ export default function App() {
                   {store.user.email && (
                     <p className="text-[11px] text-[#5C768C] truncate">{store.user.email}</p>
                   )}
-                  <p className="text-[11px] font-medium text-[#C23078] truncate">
+                  <p className="text-[11px] font-medium text-[#A63D68] truncate">
                     Cloud sync active
                   </p>
                 </div>
@@ -370,7 +370,7 @@ export default function App() {
                   {store.user.email && (
                     <p className="text-[11px] text-[#5C768C] truncate">{store.user.email}</p>
                   )}
-                  <p className="text-[11px] font-medium text-[#C23078]">Cloud sync active</p>
+                  <p className="text-[11px] font-medium text-[#A63D68]">Cloud sync active</p>
                 </div>
               </div>
               <button

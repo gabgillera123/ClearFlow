@@ -84,15 +84,15 @@ export function SavingsView({
     <div className="space-y-6">
       {/* Savings Overview Strip */}
       <section aria-label="Savings overview" className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <article className="bg-white border border-[#DDE8F0] rounded-2xl p-5">
-          <p className="text-sm font-medium text-[#3B556B]">Total Saved Across Goals</p>
+        <article className="bg-[#FEF6F9] border border-[#F2C7D7] rounded-2xl p-5">
+          <p className="text-sm font-medium text-[#5C203B]">Total Saved Across Goals</p>
           <p
             data-testid="savings-total-saved"
-            className="text-2xl font-bold text-[#C23078] font-mono tabular-nums mt-1.5"
+            className="text-2xl font-bold text-[#A63D68] font-mono tabular-nums mt-1.5"
           >
             {formatCurrency(totals.totalSaved, currency)}
           </p>
-          <p className="text-xs text-[#5C768C] mt-1 font-mono tabular-nums">
+          <p className="text-xs text-[#6B4B5B] mt-1 font-mono tabular-nums">
             {totals.overallProgressPct.toFixed(1)}% of {formatCurrency(totals.totalTarget, currency)} total target
           </p>
         </article>
@@ -121,11 +121,11 @@ export function SavingsView({
                 step="50"
                 value={targetInput}
                 onChange={(e) => setTargetInput(e.target.value)}
-                className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl border border-[#CBDCE8] text-sm font-mono tabular-nums text-[#0B253A] focus:border-[#C23078]"
+                className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl border border-[#CBDCE8] text-sm font-mono tabular-nums text-[#0B253A] focus:border-[#D97A9F]"
               />
               <button
                 type="submit"
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#C23078] text-white text-xs font-semibold hover:bg-[#9E225F] transition-colors whitespace-nowrap"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#F7D7E3] border border-[#E5ACC2] text-[#5C203B] text-xs font-semibold hover:bg-[#F0C0D3] transition-colors whitespace-nowrap"
               >
                 Update
               </button>
@@ -152,8 +152,8 @@ export function SavingsView({
               <AreaChart data={[...trendData]} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
                 <defs>
                   <linearGradient id="savingsGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#C23078" stopOpacity={0.28} />
-                    <stop offset="95%" stopColor="#C23078" stopOpacity={0.02} />
+                    <stop offset="5%" stopColor="#F7D7E3" stopOpacity={0.85} />
+                    <stop offset="95%" stopColor="#F7D7E3" stopOpacity={0.12} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E6EFF5" vertical={false} />
@@ -182,7 +182,7 @@ export function SavingsView({
                 <Area
                   type="monotone"
                   dataKey="saved"
-                  stroke="#C23078"
+                  stroke="#D87A9E"
                   strokeWidth={2.5}
                   fill="url(#savingsGradient)"
                 />
@@ -213,7 +213,7 @@ export function SavingsView({
                 }}
                 placeholder="e.g., New Car Fund"
                 aria-invalid={Boolean(formErrors.name)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBDCE8] text-sm text-[#0B253A] focus:border-[#C23078]"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBDCE8] text-sm text-[#0B253A] focus:border-[#D97A9F]"
               />
               {formErrors.name && (
                 <p role="alert" className="text-xs font-medium text-[#C81E1E] mt-1">
@@ -239,7 +239,7 @@ export function SavingsView({
                   }}
                   placeholder="2500"
                   aria-invalid={Boolean(formErrors.targetAmount)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBDCE8] text-sm font-mono tabular-nums text-[#0B253A] focus:border-[#C23078]"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBDCE8] text-sm font-mono tabular-nums text-[#0B253A] focus:border-[#D97A9F]"
                 />
                 {formErrors.targetAmount && (
                   <p role="alert" className="text-xs font-medium text-[#C81E1E] mt-1">
@@ -259,7 +259,7 @@ export function SavingsView({
                   min="0"
                   value={savedAmount}
                   onChange={(e) => setSavedAmount(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBDCE8] text-sm font-mono tabular-nums text-[#0B253A] focus:border-[#C23078]"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBDCE8] text-sm font-mono tabular-nums text-[#0B253A] focus:border-[#D97A9F]"
                 />
               </div>
             </div>
@@ -273,13 +273,13 @@ export function SavingsView({
                 type="date"
                 value={targetDate}
                 onChange={(e) => setTargetDate(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBDCE8] text-sm font-mono tabular-nums text-[#0B253A] focus:border-[#C23078]"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBDCE8] text-sm font-mono tabular-nums text-[#0B253A] focus:border-[#D97A9F]"
               />
             </div>
 
             <button
               type="submit"
-              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#C23078] text-white text-sm font-semibold hover:bg-[#9E225F] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F7D7E3] border border-[#E5ACC2] text-[#5C203B] text-sm font-semibold hover:bg-[#F0C0D3] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               Add Savings Goal
@@ -324,7 +324,7 @@ export function SavingsView({
 
                 <div>
                   <div className="flex items-baseline justify-between gap-2 mb-1.5">
-                    <span className="text-lg font-bold text-[#C23078] font-mono tabular-nums">
+                    <span className="text-lg font-bold text-[#A63D68] font-mono tabular-nums">
                       {formatCurrency(goal.savedAmount, currency)}
                     </span>
                     <span className="text-xs font-mono tabular-nums text-[#3B556B] font-semibold">
@@ -340,7 +340,7 @@ export function SavingsView({
                     aria-label={`${goal.name} progress`}
                   >
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#0F5CA8] to-[#C23078]"
+                      className="h-full rounded-full bg-gradient-to-r from-[#0F5CA8] via-[#7EAEDB] to-[#F7D7E3]"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -358,7 +358,7 @@ export function SavingsView({
                     type="button"
                     onClick={() => void onContributeGoal(goal, 50, selectedMonth)}
                     aria-label={`Add 50 to ${goal.name}`}
-                    className="min-h-[44px] px-3 py-2 rounded-xl bg-[#FCEAF3] text-[#9E225F] text-xs font-semibold hover:bg-[#F7D7E7] transition-colors font-mono tabular-nums whitespace-nowrap"
+                    className="min-h-[44px] px-3 py-2 rounded-xl bg-[#F7D7E3] border border-[#E5ACC2] text-[#5C203B] text-xs font-semibold hover:bg-[#F0C0D3] transition-colors font-mono tabular-nums whitespace-nowrap"
                   >
                     +{formatCurrency(50, currency).replace(/\.00$/, '')}
                   </button>
@@ -396,7 +396,7 @@ export function SavingsView({
                       setCustomDeposits((prev) => ({ ...prev, [goal.id]: e.target.value }))
                     }
                     placeholder="Custom amount"
-                    className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl border border-[#CBDCE8] text-xs font-mono tabular-nums text-[#0B253A] focus:border-[#C23078]"
+                    className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl border border-[#CBDCE8] text-xs font-mono tabular-nums text-[#0B253A] focus:border-[#D97A9F]"
                   />
                   <button
                     type="submit"

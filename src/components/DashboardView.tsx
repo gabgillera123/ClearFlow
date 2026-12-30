@@ -60,13 +60,13 @@ interface DashboardViewProps {
 
 const CHART_COLORS = [
   '#0F5CA8', // Deep Ocean Blue
-  '#C23078', // Berry Pink
+  '#F7D7E3', // Baby Pink
   '#2B7EC9', // Mid Cerulean
-  '#D94D93', // Rose Pink
+  '#EDAEC6', // Soft Blush Pink
   '#4A90C2', // Steel Blue
-  '#E675AD', // Blossom Pink
+  '#E088AA', // Pastel Rose Pink
   '#74A9D6', // Soft Sky Blue
-  '#F1A3CA', // Petal Pink
+  '#FBE8F0', // Powder Pink
   '#94B8D4', // Muted Slate Blue
 ];
 
@@ -147,7 +147,7 @@ export function DashboardView({
           <button
             type="button"
             onClick={() => onOpenAddModal('savings')}
-            className="min-h-[44px] px-3 sm:px-3.5 py-2 rounded-xl bg-[#FCEAF3] text-[#9E225F] text-xs sm:text-sm font-semibold hover:bg-[#F7D7E7] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+            className="min-h-[44px] px-3 sm:px-3.5 py-2 rounded-xl bg-[#F7D7E3] border border-[#E5ACC2] text-[#5C203B] text-xs sm:text-sm font-semibold hover:bg-[#F0C0D3] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
           >
             <PiggyBank className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Add Savings</span>
@@ -199,7 +199,7 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={onSyncLocalData}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#FCEAF3] text-[#9E225F] text-sm font-semibold hover:bg-[#F7D7E7] transition-colors whitespace-nowrap"
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F7D7E3] border border-[#E5ACC2] text-[#5C203B] text-sm font-semibold hover:bg-[#F0C0D3] transition-colors whitespace-nowrap"
               >
                 Sync Local Data to Cloud
               </button>
@@ -220,22 +220,22 @@ export function DashboardView({
       {/* 4-Column KPI Summary Strip (2x2 on phone for instant above-the-fold overview) */}
       <section aria-label="Monthly financial overview" className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         {/* KPI 1: Net Saved */}
-        <article className="bg-white border border-[#DDE8F0] rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between">
+        <article className="bg-[#FEF6F9] border border-[#F2C7D7] rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-1.5">
-            <h3 className="text-xs sm:text-sm font-medium text-[#3B556B] truncate">Saved</h3>
-            <span className="text-[11px] sm:text-xs font-semibold text-[#C23078] tabular-nums whitespace-nowrap">
+            <h3 className="text-xs sm:text-sm font-medium text-[#5C203B] truncate">Saved</h3>
+            <span className="text-[11px] sm:text-xs font-semibold text-[#A63D68] tabular-nums whitespace-nowrap">
               {summary.savingsRate.toFixed(0)}% rate
             </span>
           </div>
           <p
             data-testid="kpi-saved"
-            className="text-lg sm:text-[1.75rem] font-bold text-[#C23078] font-mono tabular-nums mt-1.5 sm:mt-2 tracking-tight truncate"
+            className="text-lg sm:text-[1.75rem] font-bold text-[#A63D68] font-mono tabular-nums mt-1.5 sm:mt-2 tracking-tight truncate"
           >
             {formatCurrency(summary.effectiveSaved, currency)}
           </p>
-          <div className="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-[#EEF5FA] flex items-center justify-between gap-1 text-[11px] sm:text-xs text-[#5C768C]">
+          <div className="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-[#F7D7E3] flex items-center justify-between gap-1 text-[11px] sm:text-xs text-[#6B4B5B]">
             <span className="truncate">Goal {formatAxisCurrency(monthlySavingsTarget, currency)}</span>
-            <span className="font-mono tabular-nums font-medium text-[#9E225F] whitespace-nowrap">
+            <span className="font-mono tabular-nums font-medium text-[#5C203B] whitespace-nowrap">
               {savingsTargetPct}%
             </span>
           </div>
@@ -257,7 +257,7 @@ export function DashboardView({
             <span className="truncate">Net flow</span>
             <span
               className={`font-mono tabular-nums font-medium whitespace-nowrap ${
-                summary.netCashflow >= 0 ? 'text-[#C23078]' : 'text-[#C81E1E]'
+                summary.netCashflow >= 0 ? 'text-[#A63D68]' : 'text-[#C81E1E]'
               }`}
             >
               {summary.netCashflow >= 0 ? '+' : ''}
@@ -280,7 +280,7 @@ export function DashboardView({
           </p>
           <div className="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-[#EEF5FA] flex items-center justify-between gap-1 text-[11px] sm:text-xs text-[#5C768C]">
             <span className="truncate">Transfers</span>
-            <span className="font-mono tabular-nums font-medium text-[#C23078] whitespace-nowrap">
+            <span className="font-mono tabular-nums font-medium text-[#A63D68] whitespace-nowrap">
               {formatAxisCurrency(summary.totalSavingsTransfers, currency)}
             </span>
           </div>
@@ -292,7 +292,7 @@ export function DashboardView({
             <h3 className="text-xs sm:text-sm font-medium text-[#3B556B] truncate">Budget</h3>
             <span
               className={`text-[11px] sm:text-xs font-semibold whitespace-nowrap ${
-                budgetOver ? 'text-[#C81E1E]' : 'text-[#C23078]'
+                budgetOver ? 'text-[#C81E1E]' : 'text-[#A63D68]'
               }`}
             >
               {budgetOver ? 'Over' : 'Left'}
@@ -336,7 +336,7 @@ export function DashboardView({
                 Outflow
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#C23078]" aria-hidden="true" />
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#F7D7E3] border border-[#E0A3BA]" aria-hidden="true" />
                 Saved
               </span>
             </div>
@@ -374,7 +374,7 @@ export function DashboardView({
                 />
                 <Bar dataKey="inflow" name="Inflow" fill="#0F5CA8" radius={[5, 5, 0, 0]} maxBarSize={22} />
                 <Bar dataKey="outflow" name="Outflow" fill="#7AA6C9" radius={[5, 5, 0, 0]} maxBarSize={22} />
-                <Bar dataKey="saved" name="Saved" fill="#C23078" radius={[5, 5, 0, 0]} maxBarSize={22} />
+                <Bar dataKey="saved" name="Saved" fill="#F7D7E3" stroke="#E0A3BA" strokeWidth={1} radius={[5, 5, 0, 0]} maxBarSize={22} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -449,7 +449,7 @@ export function DashboardView({
                     <li key={item.category} className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-2 min-w-0 text-[#0B253A] font-medium">
                         <span
-                          className="w-2.5 h-2.5 rounded-sm shrink-0"
+                          className="w-2.5 h-2.5 rounded-sm shrink-0 ring-1 ring-inset ring-black/10"
                           style={{ backgroundColor: CHART_COLORS[idx % CHART_COLORS.length] }}
                           aria-hidden="true"
                         />
@@ -518,7 +518,7 @@ export function DashboardView({
                             isInflow
                               ? 'text-[#0F5CA8] font-medium'
                               : isSavings
-                                ? 'text-[#C23078] font-medium'
+                                ? 'text-[#A63D68] font-medium'
                                 : 'text-[#5C768C]'
                           }
                         >
@@ -531,7 +531,7 @@ export function DashboardView({
                         isInflow
                           ? 'text-[#0F5CA8]'
                           : isSavings
-                            ? 'text-[#C23078]'
+                            ? 'text-[#A63D68]'
                             : 'text-[#0B253A]'
                       }`}
                     >
@@ -556,7 +556,7 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => onNavigateTab('savings')}
-                className="min-h-[44px] px-3 text-xs font-semibold text-[#C23078] hover:text-[#9E225F] inline-flex items-center gap-1 whitespace-nowrap"
+                className="min-h-[44px] px-3 text-xs font-semibold text-[#A63D68] hover:text-[#5C203B] inline-flex items-center gap-1 whitespace-nowrap"
               >
                 Manage savings
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -569,7 +569,7 @@ export function DashboardView({
                 <button
                   type="button"
                   onClick={() => onNavigateTab('savings')}
-                  className="mt-3 min-h-[44px] px-4 py-2 rounded-xl bg-[#FCEAF3] text-[#9E225F] text-xs font-semibold hover:bg-[#F7D7E7]"
+                  className="mt-3 min-h-[44px] px-4 py-2 rounded-xl bg-[#F7D7E3] border border-[#E5ACC2] text-[#5C203B] text-xs font-semibold hover:bg-[#F0C0D3]"
                 >
                   Create a Savings Goal
                 </button>
@@ -587,7 +587,7 @@ export function DashboardView({
                         <span className="text-sm font-semibold text-[#0B253A] truncate">
                           {goal.name}
                         </span>
-                        <span className="text-xs font-mono tabular-nums font-semibold text-[#C23078] shrink-0">
+                        <span className="text-xs font-mono tabular-nums font-semibold text-[#A63D68] shrink-0">
                           {pct}%
                         </span>
                       </div>
@@ -600,7 +600,7 @@ export function DashboardView({
                         aria-label={`${goal.name} savings progress`}
                       >
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#0F5CA8] to-[#C23078]"
+                          className="h-full rounded-full bg-gradient-to-r from-[#0F5CA8] via-[#7EAEDB] to-[#F7D7E3]"
                           style={{ width: `${pct}%` }}
                         />
                       </div>

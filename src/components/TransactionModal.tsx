@@ -195,7 +195,7 @@ export function TransactionModal({
                     className={`min-h-[44px] px-2 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap ${
                       active
                         ? opt.value === 'savings'
-                          ? 'bg-[#C23078] text-white shadow-sm'
+                          ? 'bg-[#F7D7E3] text-[#5C203B] shadow-sm border border-[#E5ACC2]'
                           : 'bg-[#0F5CA8] text-white shadow-sm'
                         : 'text-[#3B556B] hover:text-[#0B253A]'
                     }`}
@@ -396,10 +396,10 @@ export function TransactionModal({
             <button
               type="submit"
               disabled={submitting}
-              className={`min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-colors whitespace-nowrap disabled:opacity-60 ${
+              className={`min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors whitespace-nowrap disabled:opacity-60 ${
                 type === 'savings'
-                  ? 'bg-[#C23078] hover:bg-[#9E225F]'
-                  : 'bg-[#0F5CA8] hover:bg-[#0B4B8A]'
+                  ? 'bg-[#F7D7E3] border border-[#E5ACC2] text-[#5C203B] hover:bg-[#F0C0D3]'
+                  : 'bg-[#0F5CA8] text-white hover:bg-[#0B4B8A]'
               }`}
             >
               {submitting ? 'Saving...' : 'Save Transaction'}
